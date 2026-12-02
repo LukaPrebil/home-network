@@ -46,6 +46,12 @@ traefik_file_provider_watch: true
 traefik_http3_enabled: true
 traefik_http3_advertised_port: 443
 
+# Maximum time to read one complete request including its body, on the
+# websecure entrypoint. 0 disables the deadline and is required for large
+# uploads: the 60s Go default killed every Immich backup POST that took longer
+# than a minute, which is all iPhone video over a slow uplink.
+traefik_websecure_read_timeout: 0
+
 # Metrics configuration
 traefik_metrics_enabled: true
 traefik_metrics_prometheus: true
