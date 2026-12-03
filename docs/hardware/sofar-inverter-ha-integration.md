@@ -287,9 +287,11 @@ those registers.
 
 ## Energy dashboard
 
-Home Assistant's energy configuration is not reachable through `ha-mcp`. It lives in
-`.storage/energy` behind the `energy/save_prefs` websocket call, so the mapping is set by
-hand under Settings, Dashboards, Energy.
+The mapping lives in `.storage/energy` behind the `energy/save_prefs` websocket call. The
+`ha-mcp` tool `ha_manage_energy_prefs` reads and writes it (`mode=get` / `set` /
+`add_device`). Read with `mode=get` first: `save_prefs` replaces a top-level key wholesale,
+so a partial payload silently drops whatever it omits. The UI path, Settings then
+Dashboards then Energy, still works and is the safer place for a one-off edit.
 
 | Section | Entity |
 |---|---|
@@ -302,6 +304,25 @@ hand under Settings, Dashboards, Energy.
 Use the `_total` sensors, never the `_today` ones. The dashboard wants monotonic lifetime
 counters and derives daily figures itself; a sensor that resets to zero at midnight
 corrupts its statistics.
+
+### Directional battery flows stay off (HA 2026.12)
+
+Home Assistant 2026.12 accepts a battery measured per direction: `stat_energy_from_grid`,
+`stat_energy_from_solar`, `stat_energy_to_home` and `stat_energy_to_grid`, all from the
+battery's point of view. Every one of those needs its own lifetime counter, and this
+installation has none. `plugin_sofar.py` defines only battery input and output totals, and
+no directional entity exists on the device.
+
+Deriving them from the power sensors would not measure anything either. The inverter runs
+Self Use, so the battery charges from PV surplus only: on 2026-12-01 to 2026-12-03 grid
+import fell to zero in exactly the daylight hours when battery input rose. With grid
+charging absent, the dashboard's own estimate already attributes charging correctly, and
+four derived counters would add machinery without adding accuracy. Revisit this if
+Passive Mode starts charging from the grid overnight.
+
+`entity_capacity` is likewise unavailable: the battery reports SOC as
+`sensor.utility_sofar_inverter_battery_capacity_total` in percent, and no kWh capacity
+sensor exists, so the fixed `capacity: 20.48` stays.
 
 ### Both power sensors need the Inverted sign convention
 
@@ -343,6 +364,11 @@ not consume directly (it derives consumption from the other flows) but which is 
 elsewhere. Grid to Battery produces nothing while the inverter runs Self Use, since the
 battery only ever charges from surplus; expect those sensors to appear once Passive Mode
 starts charging from the grid across **Blok** boundaries.
+
+Since 2026.12 the Energy settings also list meters that carry statistics but are not mapped
+anywhere. Accept the real ones and dismiss the rest: `sensor.moj_elektro_*` and the
+`_today` counters reset, and the `sensor.tigo_*_energy` panels are already inside solar
+generation.
 
 The figures reconcile against each other. Taking a reading on 2026-08-21: 864.7 kWh
 generated, 529.4 exported, 145.7 into the battery and 110.4 back out, 3.4 imported, with
