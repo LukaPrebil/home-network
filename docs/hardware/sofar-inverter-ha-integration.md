@@ -305,6 +305,21 @@ Use the `_total` sensors, never the `_today` ones. The dashboard wants monotonic
 counters and derives daily figures itself; a sensor that resets to zero at midnight
 corrupts its statistics.
 
+### Per-phase grid connections: considered, rejected (2026-12-03)
+
+The plant is billed per phase, so a per-phase view is tempting, and the dashboard would
+accept three grid connections, one for L1, L2 and L3. It cannot be fed honestly. The only
+per-phase entities are `active_power_pcc_l1/l2/l3` in kW, and the inverter has no per-phase
+kWh registers, so the energy side could only be a Riemann sum of those power samples. That
+replaces a counter the inverter measures with an estimate, and it stops import netting
+against export, which inflates the derived home consumption by twice the phase imbalance.
+The aggregate connection stays. Per-phase billing is settled monthly from the invoice and
+the portal, not from the dashboard.
+
+The abandoned pair from 2026-08, `sensor.grid_import_per_phase` and
+`sensor.grid_import_per_phase_energy`, is what a partial attempt at this looks like. It is
+unmapped and accumulates 1.14 MWh of import that never reaches the dashboard.
+
 ### Directional battery flows stay off (HA 2026.12)
 
 Home Assistant 2026.12 accepts a battery measured per direction: `stat_energy_from_grid`,
