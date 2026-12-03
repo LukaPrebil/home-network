@@ -32,6 +32,15 @@ entryPoints:
 
   websecure:
     address: ":{{ traefik_https_port }}"
+    # Go's default readTimeout is 60s and it bounds the WHOLE request, body
+    # included. Every upload larger than a few MB is one long POST, so the
+    # default cut Immich uploads mid-body and answered 502 at exactly 60s
+    # (0.5 s/photo from the LAN passes, a 28 MB iPhone video over a slow WAN
+    # uplink does not). 0 disables the deadline; idleTimeout still reaps idle
+    # keep-alive connections. See docs/infrastructure/traefik-integration.md.
+    transport:
+      respondingTimeouts:
+        readTimeout: {{ traefik_websecure_read_timeout }}
 {% if traefik_cloudflare_real_ip_enabled | default(false) | bool %}
     # Trust forwarded headers only from Cloudflare's published edge ranges
     # (pinned in host_vars, drift-checked before rendering). Every other peer
