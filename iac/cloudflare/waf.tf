@@ -2,9 +2,14 @@
 #
 # Two rules, both created by hand in the dashboard, and both load-bearing:
 #
-#   rule 1  managed_challenge anything from outside Slovenia. The estate is a
-#           homelab; there is no reason for a request from another country to
-#           reach it without a challenge.
+#   rule 1  managed_challenge anything from outside Slovenia, except
+#           photos.lukapg.dev. The estate is a homelab; there is no reason for a
+#           request from another country to reach it without a challenge, except
+#           for the Immich mobile app. That app is a native HTTP client: it cannot
+#           solve a managed challenge, so a relative abroad loses the whole server
+#           rather than one page. The exemption is host-scoped and the other eight
+#           public hostnames keep the challenge. See
+#           docs/infrastructure/cloudflare-iac.md.
 #   rule 2  block four AI crawler user agents except on /robots.txt. The
 #           robots.txt carve-out is deliberate - a crawler that reads robots and
 #           obeys it should not be blocked for asking.
@@ -36,7 +41,7 @@ resource "cloudflare_ruleset" "lukapg_waf_custom" {
       action      = "managed_challenge"
       description = "Challenge requests from foreign countries"
       enabled     = true
-      expression  = "(ip.src.country ne \"SI\")"
+      expression  = "(ip.src.country ne \"SI\" and http.host ne \"photos.lukapg.dev\")"
     },
     {
       action      = "block"

@@ -19,7 +19,7 @@ provider is `cloudflare/cloudflare` `~> 5.28` (5.28.1), pinned in
 | `access.tf` | the `ovis` application and the shared allow policy |
 | `app_launcher.tf` | the Cloudflare-created App Launcher and its attachment to the same policy |
 | `identity.tf` | the Zero Trust organization (`prevent_destroy`) and the one-time-PIN identity provider |
-| `waf.tf` | the two `lukapg.dev` custom firewall rules (geo challenge, AI-crawler block) |
+| `waf.tf` | the two `lukapg.dev` custom firewall rules (geo challenge, with `photos` exempt, and the AI-crawler block) |
 | `bot.tf` | bot management on both zones |
 | `redirects.tf` | the account `youtoobitch` bulk-redirect list and its account root ruleset |
 | `settings.tf` | seven zone settings per zone: `ssl`, `always_use_https`, `min_tls_version`, `tls_1_3`, `security_level`, `security_header`, `orange_to_orange` |
@@ -244,6 +244,27 @@ does:
 - **Rule `ref` values** are Cloudflare's own identifiers (one of them is the
   literal `[CF AI Audit]`), are not settable, and are therefore not declared.
 - **`trusted_accounts`** on the organization is rejected as read-only.
+
+## The geo challenge exempts photos.lukapg.dev
+
+The first custom rule challenges every request whose source country is not Slovenia. It is zone
+wide, so it also covered `photos.lukapg.dev` until 2026-12-06, when the expression grew an
+`http.host ne "photos.lukapg.dev"` term.
+
+The exemption exists because the Immich mobile app is a native HTTP client. It cannot solve a
+managed challenge, so a relative on holiday abroad did not lose uploads, they lost the server:
+every request answered 403 at the edge and nothing reached Traefik. The rule stays host-scoped, so
+the other eight public hostnames keep the challenge.
+
+What still stands in front of Immich is its own authentication, the shared Traefik rate limit (600
+per minute, 300 burst, keyed on `X-Real-IP`), CrowdSec on the Traefik access log, and the security
+headers middleware.
+
+This does not lift the **100 MB request body cap** on the Free plan. A single asset above 100 MB is
+still answered `413` by the edge before Traefik sees it. Neither root can change that: a
+`PATCH /zones/<id>/settings/max_upload` with 200 returns `1055: 200 exceeds the allowed threshold
+for your plan (100 megabytes)`. Videos that large only upload from the LAN, where split-horizon DNS
+bypasses Cloudflare. See `traefik-integration.md` for the Traefik side of the same upload path.
 
 ## The origin address is treated as public
 
