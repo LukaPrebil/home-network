@@ -132,6 +132,8 @@ ansible-playbook site.yml --tags traefik --check --diff
 **Most services**: Jinja2 template → `docker-compose.yml` → `docker_compose_v2` module.
 Role structure: `tasks/main.yml` includes subtasks (`directories.yml`, `deploy.yml`), `defaults/main.yml` for version pins, `handlers/main.yml` for restarts, `templates/` for Compose and config files.
 
+**Web-configured services** (a service that keeps its own config in a database or JSON file): the role owns only the fields it declares, reads them back, rewrites on drift, and restarts through a handler because the file is bind-mounted. `arr_stack` is the worked example: Seerr's Radarr and Sonarr endpoints live in `/opt/arr-stack/config/overseerr/settings.json`, so `tasks/seerr_settings.yml` compares only those keys, writes with the file's existing owner and mode, and then proves the endpoints answer from inside the container. Compare only the declared keys - Seerr rewrites the file in its own shape on every save, so a whole-document comparison would report drift forever.
+
 **Native binary installs** (no Docker): AdGuard Home on LXC, node-exporter, Alloy, Omada Controller (.deb).
 
 **iSCSI storage** (instead of NFS): For services that use SQLite or require POSIX file locking, use iSCSI zvols from TrueNAS instead of NFS. The PDS and Uptime Kuma roles demonstrate this pattern - zvol defined in `host_vars/tn-storage.yml`, iSCSI target created via `configure-truenas.yml`, client setup in `roles/<service>/tasks/iscsi.yml`, data mounted at `/mnt/<service>`. Compose files stay on NFS at `/srv/docker/<service>/`.

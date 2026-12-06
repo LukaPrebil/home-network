@@ -1,0 +1,144 @@
+---
+# Sync the arr endpoints Seerr keeps in its own settings.json.
+#
+# Seerr exposes no declarative configuration: the values live in settings.json
+# and change only when someone edits them in the web UI. A stale hostname there
+# fails silently - requests and removals time out while every health probe keeps
+# passing - so the role rewrites the declared endpoints and then proves Seerr can
+# reach them from inside its own container.
+
+- name: Stat Seerr settings file
+  ansible.builtin.stat:
+    path: "{{ arr_stack_seerr_settings_file }}"
+  register: arr_stack_seerr_settings_stat
+  tags:
+    - arr-stack
+    - seerr-settings
+
+- name: Assert Seerr has written its settings file
+  ansible.builtin.assert:
+    that:
+      - arr_stack_seerr_settings_stat.stat.exists
+    fail_msg: >-
+      {{ arr_stack_seerr_settings_file }} does not exist. Seerr writes it on
+      first start, so run the deploy task before the settings sync.
+    quiet: true
+  tags:
+    - arr-stack
+    - seerr-settings
+
+- name: Read Seerr settings file
+  ansible.builtin.slurp:
+    src: "{{ arr_stack_seerr_settings_file }}"
+  register: arr_stack_seerr_settings_raw
+  no_log: true
+  tags:
+    - arr-stack
+    - seerr-settings
+
+- name: Decode Seerr settings
+  ansible.builtin.set_fact:
+    arr_stack_seerr_settings: "{{ arr_stack_seerr_settings_raw.content | b64decode | from_json }}"
+  no_log: true
+  tags:
+    - arr-stack
+    - seerr-settings
+
+- name: Assert Seerr holds one Radarr and one Sonarr entry
+  ansible.builtin.assert:
+    that:
+      - arr_stack_seerr_settings.radarr | length == 1
+      - arr_stack_seerr_settings.sonarr | length == 1
+    fail_msg: >-
+      Expected one Radarr and one Sonarr entry in Seerr settings, found
+      {{ arr_stack_seerr_settings.radarr | length }} and
+      {{ arr_stack_seerr_settings.sonarr | length }}. Extend this role before
+      adding a second instance, so the wrong entry is never rewritten.
+    quiet: true
+  tags:
+    - arr-stack
+    - seerr-settings
+
+- name: Compute the declared Seerr settings
+  ansible.builtin.set_fact:
+    arr_stack_seerr_settings_desired: >-
+      {{ arr_stack_seerr_settings | combine({
+           'radarr': arr_stack_seerr_settings.radarr | map('combine', {
+             'hostname': arr_stack_seerr_radarr_host,
+             'port': arr_stack_seerr_radarr_port | int
+           }) | list,
+           'sonarr': arr_stack_seerr_settings.sonarr | map('combine', {
+             'hostname': arr_stack_seerr_sonarr_host,
+             'port': arr_stack_seerr_sonarr_port | int
+           }) | list
+         }) }}
+  no_log: true
+  tags:
+    - arr-stack
+    - seerr-settings
+
+# Only the declared keys are compared: Seerr rewrites settings.json in its own
+# shape on every save, and a whole-document comparison would report drift forever.
+- name: Detect drift in the declared Seerr endpoints
+  ansible.builtin.set_fact:
+    arr_stack_seerr_settings_drift: >-
+      {{ (arr_stack_seerr_settings.radarr | map(attribute='hostname') | list)
+         != (arr_stack_seerr_settings_desired.radarr | map(attribute='hostname') | list)
+         or (arr_stack_seerr_settings.radarr | map(attribute='port') | list)
+         != (arr_stack_seerr_settings_desired.radarr | map(attribute='port') | list)
+         or (arr_stack_seerr_settings.sonarr | map(attribute='hostname') | list)
+         != (arr_stack_seerr_settings_desired.sonarr | map(attribute='hostname') | list)
+         or (arr_stack_seerr_settings.sonarr | map(attribute='port') | list)
+         != (arr_stack_seerr_settings_desired.sonarr | map(attribute='port') | list) }}
+  tags:
+    - arr-stack
+    - seerr-settings
+
+- name: Write the declared arr endpoints into Seerr settings
+  ansible.builtin.copy:
+    content: "{{ arr_stack_seerr_settings_desired | to_nice_json(indent=2) }}\n"
+    dest: "{{ arr_stack_seerr_settings_file }}"
+    owner: "{{ arr_stack_seerr_settings_stat.stat.pw_name }}"
+    group: "{{ arr_stack_seerr_settings_stat.stat.gr_name }}"
+    mode: "{{ arr_stack_seerr_settings_stat.stat.mode }}"
+  when: arr_stack_seerr_settings_drift
+  no_log: true
+  notify: Restart Seerr
+  tags:
+    - arr-stack
+    - seerr-settings
+
+- name: Apply the pending Seerr restart before probing
+  ansible.builtin.meta: flush_handlers
+  tags:
+    - arr-stack
+    - seerr-settings
+
+# Probing from inside the container is the point: the host can always reach the
+# published ports, so a host-side probe cannot catch the stale hostname this
+# role exists to prevent.
+- name: Verify Seerr reaches the declared arr endpoints
+  community.docker.docker_container_exec:
+    container: seerr
+    argv:
+      - node
+      - -e
+      - >-
+        fetch('http://{{ item }}/ping', { signal: AbortSignal.timeout(5000) })
+          .then((res) => process.exit(res.status === 200 ? 0 : 1))
+          .catch(() => process.exit(1))
+  register: arr_stack_seerr_endpoint_probe
+  until: arr_stack_seerr_endpoint_probe.rc == 0
+  retries: 15
+  delay: 4
+  changed_when: false
+  failed_when: arr_stack_seerr_endpoint_probe.rc != 0
+  when: not ansible_check_mode
+  loop:
+    - "{{ arr_stack_seerr_radarr_host }}:{{ arr_stack_seerr_radarr_port }}"
+    - "{{ arr_stack_seerr_sonarr_host }}:{{ arr_stack_seerr_sonarr_port }}"
+  loop_control:
+    label: "{{ item }}"
+  tags:
+    - arr-stack
+    - seerr-settings

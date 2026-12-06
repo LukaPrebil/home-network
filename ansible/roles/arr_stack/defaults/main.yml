@@ -41,6 +41,16 @@ arr_stack_qbittorrent_port_bt: 6881
 arr_stack_seerr_port: 5055
 arr_stack_flaresolverr_port: 8191
 
+# Seerr service endpoints. Seerr stores these only in its own settings.json, and
+# nothing writes that file but Seerr's web UI, so a stale value is invisible
+# until requests or removals start timing out. The role owns the arr endpoints
+# and rewrites them on drift. Container names resolve on the arr-stack bridge.
+arr_stack_seerr_settings_file: "{{ arr_stack_seerr_config_dir }}/settings.json"
+arr_stack_seerr_radarr_host: radarr
+arr_stack_seerr_radarr_port: 7878
+arr_stack_seerr_sonarr_host: sonarr
+arr_stack_seerr_sonarr_port: 8989
+
 # Media library structure
 arr_stack_media_movies_dir: "{{ arr_stack_media_dir }}/movies"
 arr_stack_media_tv_dir: "{{ arr_stack_media_dir }}/tv"

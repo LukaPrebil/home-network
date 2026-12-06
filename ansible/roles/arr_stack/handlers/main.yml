@@ -1,0 +1,12 @@
+---
+# Handlers for Arr Stack role
+
+# settings.json is bind-mounted into the container, so compose cannot see the
+# change and the role has to restart the service itself.
+- name: Restart Seerr
+  community.docker.docker_compose_v2:
+    project_src: "{{ arr_stack_compose_dir }}"
+    services:
+      - seerr
+    state: restarted
+  when: not ansible_check_mode
