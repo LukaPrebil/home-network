@@ -149,6 +149,11 @@ jobs:
           # resolves versions through the releases API, so they fail with
           # "No matching version found". Bump when they publish artifacts.
           tofu_version: ${{ env.TOFU_VERSION }}
+          # The action's wrapper captures tofu's exit code as an output and returns
+          # 0 for both 0 and 2, which is why this job reported "nothing to apply"
+          # for a plan that printed "1 to change" on 2026-12-06. The apply branch
+          # below is only reachable with the real binary.
+          tofu_wrapper: false
 
       # Plan to a file, then apply exactly that file. Applying the saved plan
       # rather than a fresh one means what lands is what was printed here, even if

@@ -150,6 +150,11 @@ jobs:
           # resolves versions through the releases API, so they fail with
           # "No matching version found". Bump when they publish artifacts.
           tofu_version: ${{ env.TOFU_VERSION }}
+          # The action's wrapper captures tofu's exit code as an output and returns
+          # 0 for both 0 and 2, so `-detailed-exitcode` never reaches the shell.
+          # Every verdict in this workflow is read off that code. Do not let a bump
+          # of this action drop the line: see docs/infrastructure/cloudflare-iac.md.
+          tofu_wrapper: false
 
       - name: Formatting
         if: steps.roots.outputs.roots != ''
