@@ -114,6 +114,20 @@ reports, and it exits green in seconds when no root changed.
 
 The merge is the approval gate. There is no separate deploy step.
 
+### The tofu binary has to report its own exit code
+
+All three workflows decide from `tofu`'s exit code: apply reads 2 as "there is a plan to
+apply", drift reads 2 as "the account drifted", and the plan job fails on anything that is not 0 or
+2. `opentofu/setup-opentofu` installs a **wrapper** by default that captures the code as a step
+output and exits 0 for both 0 and 2, so through it `-detailed-exitcode` is invisible. The three
+workflows therefore set `tofu_wrapper: false`, and `iac-plan.yml` carries a probe that plans one
+pending `terraform_data` resource and fails the run unless `tofu` exits 2.
+
+The cost of this was invisible until 2026-12-06: the apply run for #110 printed
+`Plan: 0 to add, 1 to change`, took the "nothing to apply" branch, and exited green, while the
+account kept the old rule. The same construct meant the nightly drift job could only ever report
+`status=clean`. The change was applied from the control node instead.
+
 ### Repository secrets the operator still has to add
 
 Every IaC job checks for all seven first and fails with the missing names rather
