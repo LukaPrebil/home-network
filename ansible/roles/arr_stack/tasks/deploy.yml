@@ -29,6 +29,13 @@
     - arr-stack
     - deploy
 
+- name: Include Seerr settings sync tasks
+  ansible.builtin.include_tasks: seerr_settings.yml
+  tags:
+    - arr-stack
+    - deploy
+    - seerr-settings
+
 - name: Wait for Arr Stack services to be ready
   ansible.builtin.uri:
     url: "http://localhost:{{ item.port }}{{ item.path }}"
