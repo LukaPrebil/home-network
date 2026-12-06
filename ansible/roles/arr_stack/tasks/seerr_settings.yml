@@ -1,11 +1,15 @@
 ---
-# Sync the arr endpoints Seerr keeps in its own settings.json.
+# Sync the service endpoints Seerr keeps in its own settings.json.
 #
 # Seerr exposes no declarative configuration: the values live in settings.json
 # and change only when someone edits them in the web UI. A stale hostname there
 # fails silently - requests and removals time out while every health probe keeps
 # passing - so the role rewrites the declared endpoints and then proves Seerr can
 # reach them from inside its own container.
+#
+# The media server is different. Seerr fixes its media server type at setup and
+# offers no way to change it afterwards, so the role asserts the type and the
+# library list rather than writing them.
 
 - name: Stat Seerr settings file
   ansible.builtin.stat:
@@ -70,7 +74,11 @@
            'sonarr': arr_stack_seerr_settings.sonarr | map('combine', {
              'hostname': arr_stack_seerr_sonarr_host,
              'port': arr_stack_seerr_sonarr_port | int
-           }) | list
+           }) | list,
+           'jellyfin': arr_stack_seerr_settings.jellyfin | combine({
+             'ip': arr_stack_seerr_jellyfin_host,
+             'port': arr_stack_seerr_jellyfin_port | int
+           })
          }) }}
   no_log: true
   tags:
@@ -89,12 +97,15 @@
          or (arr_stack_seerr_settings.sonarr | map(attribute='hostname') | list)
          != (arr_stack_seerr_settings_desired.sonarr | map(attribute='hostname') | list)
          or (arr_stack_seerr_settings.sonarr | map(attribute='port') | list)
-         != (arr_stack_seerr_settings_desired.sonarr | map(attribute='port') | list) }}
+         != (arr_stack_seerr_settings_desired.sonarr | map(attribute='port') | list)
+         or arr_stack_seerr_settings.jellyfin.ip != arr_stack_seerr_settings_desired.jellyfin.ip
+         or (arr_stack_seerr_settings.jellyfin.port | int)
+         != (arr_stack_seerr_settings_desired.jellyfin.port | int) }}
   tags:
     - arr-stack
     - seerr-settings
 
-- name: Write the declared arr endpoints into Seerr settings
+- name: Write the declared endpoints into Seerr settings
   ansible.builtin.copy:
     content: "{{ arr_stack_seerr_settings_desired | to_nice_json(indent=2) }}\n"
     dest: "{{ arr_stack_seerr_settings_file }}"
@@ -108,6 +119,54 @@
     - arr-stack
     - seerr-settings
 
+- name: Assert Seerr runs on the Jellyfin media server
+  ansible.builtin.assert:
+    that:
+      - arr_stack_seerr_settings.main.mediaServerType == arr_stack_seerr_jellyfin_media_server_type
+    fail_msg: >-
+      Seerr's media server type is {{ arr_stack_seerr_settings.main.mediaServerType }},
+      expected {{ arr_stack_seerr_jellyfin_media_server_type }} (Jellyfin).
+      Switching media servers is an interactive /setup flow; see the arr-stack
+      section of docs/infrastructure/ansible-guide.md.
+    quiet: true
+  tags:
+    - arr-stack
+    - seerr-settings
+
+- name: Index Seerr's enabled Jellyfin libraries
+  ansible.builtin.set_fact:
+    arr_stack_seerr_jellyfin_ids: >-
+      {{ arr_stack_seerr_settings.jellyfin.libraries
+         | selectattr('enabled', 'equalto', true)
+         | items2dict(key_name='name', value_name='id') }}
+  tags:
+    - arr-stack
+    - seerr-settings
+
+- name: Compute declared Jellyfin libraries Seerr does not hold enabled
+  ansible.builtin.set_fact:
+    arr_stack_seerr_jellyfin_missing: >-
+      {{ arr_stack_seerr_jellyfin_libraries
+         | difference(arr_stack_seerr_jellyfin_ids.keys() | list) }}
+  tags:
+    - arr-stack
+    - seerr-settings
+
+- name: Assert Seerr holds every declared Jellyfin library enabled
+  ansible.builtin.assert:
+    that:
+      - arr_stack_seerr_jellyfin_missing | length == 0
+      - arr_stack_seerr_jellyfin_ids.values() | map('length') | select('ne', 32) | list | length == 0
+    fail_msg: >-
+      Seerr is missing {{ arr_stack_seerr_jellyfin_missing | join(', ') | default('no library', true) }}
+      or holds an enabled library whose id is not a 32-character Jellyfin item id.
+      Enabled: {{ arr_stack_seerr_jellyfin_ids | dict2items | map(attribute='key') | list }}.
+      Connect the declared library in Seerr's settings before running this play.
+    quiet: true
+  tags:
+    - arr-stack
+    - seerr-settings
+
 - name: Apply the pending Seerr restart before probing
   ansible.builtin.meta: flush_handlers
   tags:
@@ -117,14 +176,14 @@
 # Probing from inside the container is the point: the host can always reach the
 # published ports, so a host-side probe cannot catch the stale hostname this
 # role exists to prevent.
-- name: Verify Seerr reaches the declared arr endpoints
+- name: Verify Seerr reaches the declared service endpoints
   community.docker.docker_container_exec:
     container: seerr
     argv:
       - node
       - -e
       - >-
-        fetch('http://{{ item }}/ping', { signal: AbortSignal.timeout(5000) })
+        fetch('{{ item.url }}', { signal: AbortSignal.timeout(5000) })
           .then((res) => process.exit(res.status === 200 ? 0 : 1))
           .catch(() => process.exit(1))
   register: arr_stack_seerr_endpoint_probe
@@ -135,10 +194,14 @@
   failed_when: arr_stack_seerr_endpoint_probe.rc != 0
   when: not ansible_check_mode
   loop:
-    - "{{ arr_stack_seerr_radarr_host }}:{{ arr_stack_seerr_radarr_port }}"
-    - "{{ arr_stack_seerr_sonarr_host }}:{{ arr_stack_seerr_sonarr_port }}"
+    - name: radarr
+      url: "http://{{ arr_stack_seerr_radarr_host }}:{{ arr_stack_seerr_radarr_port }}/ping"
+    - name: sonarr
+      url: "http://{{ arr_stack_seerr_sonarr_host }}:{{ arr_stack_seerr_sonarr_port }}/ping"
+    - name: jellyfin
+      url: "http://{{ arr_stack_seerr_jellyfin_host }}:{{ arr_stack_seerr_jellyfin_port }}/System/Info/Public"
   loop_control:
-    label: "{{ item }}"
+    label: "{{ item.name }}"
   tags:
     - arr-stack
     - seerr-settings

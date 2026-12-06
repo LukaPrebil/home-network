@@ -51,6 +51,18 @@ arr_stack_seerr_radarr_port: 7878
 arr_stack_seerr_sonarr_host: sonarr
 arr_stack_seerr_sonarr_port: 8989
 
+# Media server. Seerr fixes the media server type at setup: the settings menu
+# offers Plex or Jellyfin/Emby depending on main.mediaServerType, and its Jellyfin
+# login refuses to run unless the type matches. The role therefore asserts the
+# type and the library list instead of writing them, because switching servers is
+# an interactive /setup flow. Jellyfin lives on the media LXC, not this host.
+arr_stack_seerr_jellyfin_host: 192.168.30.147
+arr_stack_seerr_jellyfin_port: 8096
+arr_stack_seerr_jellyfin_media_server_type: 2
+arr_stack_seerr_jellyfin_libraries:
+  - Movies
+  - Shows
+
 # Media library structure
 arr_stack_media_movies_dir: "{{ arr_stack_media_dir }}/movies"
 arr_stack_media_tv_dir: "{{ arr_stack_media_dir }}/tv"
