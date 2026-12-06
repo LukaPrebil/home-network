@@ -120,8 +120,8 @@ All three workflows decide from `tofu`'s exit code: apply reads 2 as "there is a
 apply", drift reads 2 as "the account drifted", and the plan job fails on anything that is not 0 or
 2. `opentofu/setup-opentofu` installs a **wrapper** by default that captures the code as a step
 output and exits 0 for both 0 and 2, so through it `-detailed-exitcode` is invisible. The three
-workflows therefore set `tofu_wrapper: false`, and `iac-plan.yml` carries a probe that plans one
-pending `terraform_data` resource and fails the run unless `tofu` exits 2.
+workflows therefore set `tofu_wrapper: false`. A bump of that action is the one change that can
+bring the wrapper back, and nothing fails when it does: the next apply goes green and does nothing.
 
 The cost of this was invisible until 2026-12-06: the apply run for #110 printed
 `Plan: 0 to add, 1 to change`, took the "nothing to apply" branch, and exited green, while the

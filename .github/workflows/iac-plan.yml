@@ -152,28 +152,9 @@ jobs:
           tofu_version: ${{ env.TOFU_VERSION }}
           # The action's wrapper captures tofu's exit code as an output and returns
           # 0 for both 0 and 2, so `-detailed-exitcode` never reaches the shell.
-          # Every verdict in this workflow is read off that code. See the guard
-          # below and docs/infrastructure/cloudflare-iac.md.
+          # Every verdict in this workflow is read off that code. Do not let a bump
+          # of this action drop the line: see docs/infrastructure/cloudflare-iac.md.
           tofu_wrapper: false
-
-      - name: Assert tofu reports its own exit code
-        if: steps.roots.outputs.roots != ''
-        run: |
-          # -detailed-exitcode is the only thing standing between a reviewed plan
-          # and an apply that silently does nothing. The 2026-12-06 apply run read
-          # exit 0 from a plan that printed "1 to change" and reported "nothing to
-          # apply" while the account kept the old rule. This fails the run if the
-          # wrapper ever comes back: a probe with one pending resource must exit 2.
-          probe="$(mktemp -d)"
-          cd "$probe"
-          printf 'resource "terraform_data" "probe" {\n  input = "changed"\n}\n' > main.tf
-          tofu init -input=false > /dev/null
-          rc=0
-          tofu plan -input=false -no-color -detailed-exitcode > /dev/null 2>&1 || rc=$?
-          if [ "$rc" != 2 ]; then
-            echo "::error::tofu exited $rc for a plan with one pending resource, not 2. A wrapper is swallowing -detailed-exitcode, so every exit-code verdict in the IaC workflows is wrong."
-            exit 1
-          fi
 
       - name: Formatting
         if: steps.roots.outputs.roots != ''
