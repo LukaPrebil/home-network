@@ -44,17 +44,22 @@
     state: absent
   when: not omada_controller_installed.stat.exists
 
+# The controller chmods its own work directory to 0750 at runtime, so the role
+# declares 0750 there to match it - a 0755 declaration would report changed on
+# every converge and never settle.
 - name: Ensure Omada data directories exist
   ansible.builtin.file:
-    path: "{{ item }}"
+    path: "{{ item.path }}"
     state: directory
     owner: omada
     group: omada
-    mode: '0755'
+    mode: "{{ item.mode }}"
   loop:
-    - "{{ omada_controller_data_dir }}"
-    - "{{ omada_controller_work_dir }}"
-    - "{{ omada_controller_logs_dir }}"
+    - { path: "{{ omada_controller_data_dir }}", mode: '0755' }
+    - { path: "{{ omada_controller_work_dir }}", mode: '0750' }
+    - { path: "{{ omada_controller_logs_dir }}", mode: '0755' }
+  loop_control:
+    label: "{{ item.path }}"
 
 - name: Display Omada Controller installation info
   ansible.builtin.debug:
