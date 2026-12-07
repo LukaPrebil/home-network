@@ -46,7 +46,7 @@ Two 24-hour charts using `mini-graph-card` (HACS). They replaced `apexcharts-car
 | Notranji (Dnevna soba) | CO2 (left axis), PM2.5 (right axis) | `points_per_hour: 6` matches the former 10-minute bins |
 | Zunanji (ARSO) | PM2.5, PM10 from ARSO Kranj | PM2.5 turns green below 15 µg/m³ and red above it |
 
-`mini-graph-card` cannot draw a reference line across the plot. The former 700 ppm CO2 line is gone, and the 15 µg/m³ limit survives only as the colour threshold on PM2.5. PM10 keeps a fixed orange because its own limit is 45 µg/m³, not 15.
+`mini-graph-card` cannot draw an annotation, so each reference line is a real entity: `input_number.meja_co2` pinned at 700 ppm, and `input_number.meja_pm2_5` pinned at 15 µg/m³, both plotted as `fixed_value` series and hidden from the UI. Series names carry their units, and the legend prints the current value of each line.
 
 ## Usage
 
