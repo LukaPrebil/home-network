@@ -19,6 +19,11 @@ vms_to_create:
     storage: truenas-vms
     onboot: true  # Start on host boot (enforced by the vm-startup-reconcile play)
     startup: "order=2"  # Boot after TrueNAS (order=1) provides NFS storage
+    # Latent: `qm snapshot` needs a qcow2 root disk, and this VM's scsi0 is
+    # vm-111-disk-0.raw on truenas-vms, so it answers "snapshot feature is not
+    # available". The flag goes live only after a rebuild onto qcow2; until then
+    # the ZFS snapshot of tank/proxmox-vms is this VM's restore point.
+    snapshot_weekly: true  # Picked up by the n5p weekly snapshot cron (see note above)
     description: "Docker Host VM - runs containerized services"
     # The Thread radio OTBR drives, matched by vendor:product rather than by
     # port path so it survives being replugged into a different socket. Passed

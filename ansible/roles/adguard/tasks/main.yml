@@ -6,6 +6,18 @@
   ansible.builtin.debug:
     msg: "Deploying AdGuard Home using {{ adguard_deployment_method }} method"
 
+- name: Include pre-bump rollback artifact tasks
+  ansible.builtin.include_tasks:
+    file: preserve.yml
+    apply:
+      tags:
+        - adguard
+        - adguard-preserve
+  when: adguard_deployment_method == "native"
+  tags:
+    - adguard
+    - adguard-preserve
+
 - name: Include native installation tasks
   ansible.builtin.include_tasks: native.yml
   when: adguard_deployment_method == "native"

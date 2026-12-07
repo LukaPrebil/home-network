@@ -4,11 +4,9 @@
     and yaml.v3 quoting. Any header line, blank line, or quoting difference here
     re-renders on the next converge and bounces DNS via the restart handler. So:
     do NOT add comments or blank lines, do NOT reorder keys, and do NOT reflow.
-    On an adguard_version bump, re-capture a live AdGuardHome.yaml and re-match. -#}
+    On an adguard_version bump, re-capture a live AdGuardHome.yaml and re-match.
+    Key order below is v1.0.1's (schema_version 35). -#}
 http:
-  pprof:
-    port: 6060
-    enabled: false
   doh:
     routes:
       - GET /dns-query
@@ -16,6 +14,9 @@ http:
       - GET /dns-query/{ClientID}
       - POST /dns-query/{ClientID}
     insecure_enabled: false
+  pprof:
+    port: 6060
+    enabled: false
   address: {{ adguard_bind_host }}:{{ adguard_bind_port }}
   session_ttl: {{ adguard_session_ttl }}
 users:
@@ -27,70 +28,70 @@ http_proxy: ""
 language: ""
 theme: auto
 dns:
-  bind_hosts:
-    - {{ adguard_bind_host }}
-  port: {{ adguard_dns_port }}
-  anonymize_client_ip: {{ adguard_querylog_anonymize_client_ip | lower }}
-  ratelimit: {{ adguard_ratelimit }}
-  ratelimit_subnet_len_ipv4: 24
-  ratelimit_subnet_len_ipv6: 56
-  ratelimit_whitelist: []
-  refuse_any: true
-  upstream_dns:
-{% for upstream in adguard_upstream_dns %}
-    - {{ upstream }}
-{% endfor %}
-  upstream_dns_file: ""
-  bootstrap_dns:
-{% for bootstrap in adguard_bootstrap_dns %}
-    - {{ bootstrap }}
-{% endfor %}
-  fallback_dns:
-{% for fallback in adguard_fallback_dns %}
-    - {{ fallback }}
-{% endfor %}
-  upstream_mode: load_balance
-  fastest_timeout: 1s
-  allowed_clients: []
-  disallowed_clients: []
-  blocked_hosts:
-    - version.bind
-    - id.server
-    - hostname.bind
-  trusted_proxies:
-    - 127.0.0.0/8
-    - ::1/128
-  cache_enabled: true
-  cache_size: 4194304
-  cache_ttl_min: 0
-  cache_ttl_max: 0
-  cache_optimistic: {{ adguard_cache_optimistic | lower }}
-  cache_optimistic_answer_ttl: 30s
-  cache_optimistic_max_age: 12h
-  bogus_nxdomain: []
-  aaaa_disabled: false
-  enable_dnssec: {{ adguard_dnssec_enabled | lower }}
   edns_client_subnet:
     custom_ip: ""
     enabled: false
     use_custom: false
-  max_goroutines: 300
-  handle_ddr: true
-  ipset: []
-  ipset_file: ""
-  bootstrap_prefer_ipv6: false
-  upstream_timeout: 10s
-  private_networks: []
-  use_private_ptr_resolvers: {{ adguard_use_private_ptr_resolvers | lower }}
-  local_ptr_upstreams: []
-  use_dns64: false
-  dns64_prefixes: []
-  serve_http3: false
-  use_http3_upstreams: false
-  serve_plain_dns: true
-  hostsfile_enabled: true
   pending_requests:
     enabled: true
+  ipset_file: ""
+  upstream_dns_file: ""
+  upstream_mode: load_balance
+  bind_hosts:
+    - {{ adguard_bind_host }}
+  ratelimit_whitelist: []
+  dns64_prefixes: []
+  private_networks: []
+  trusted_proxies:
+    - 127.0.0.0/8
+    - ::1/128
+  allowed_clients: []
+  blocked_hosts:
+    - version.bind
+    - id.server
+    - hostname.bind
+  bogus_nxdomain: []
+  bootstrap_dns:
+{% for bootstrap in adguard_bootstrap_dns %}
+    - {{ bootstrap }}
+{% endfor %}
+  disallowed_clients: []
+  fallback_dns:
+{% for fallback in adguard_fallback_dns %}
+    - {{ fallback }}
+{% endfor %}
+  ipset: []
+  local_ptr_upstreams: []
+  upstream_dns:
+{% for upstream in adguard_upstream_dns %}
+    - {{ upstream }}
+{% endfor %}
+  cache_optimistic_answer_ttl: 30s
+  cache_optimistic_max_age: 12h
+  fastest_timeout: 1s
+  upstream_timeout: 10s
+  max_goroutines: 300
+  ratelimit_subnet_len_ipv4: 24
+  ratelimit_subnet_len_ipv6: 56
+  cache_ttl_max: 0
+  cache_ttl_min: 0
+  cache_size: 4194304
+  ratelimit: {{ adguard_ratelimit }}
+  port: {{ adguard_dns_port }}
+  aaaa_disabled: false
+  anonymize_client_ip: {{ adguard_querylog_anonymize_client_ip | lower }}
+  bootstrap_prefer_ipv6: false
+  cache_enabled: true
+  cache_optimistic: {{ adguard_cache_optimistic | lower }}
+  enable_dnssec: {{ adguard_dnssec_enabled | lower }}
+  handle_ddr: true
+  hostsfile_enabled: true
+  refuse_any: true
+  serve_http3: false
+  serve_plain_dns: true
+  use_dns64: false
+  use_http3_upstreams: false
+  use_private_ptr_resolvers: {{ adguard_use_private_ptr_resolvers | lower }}
 tls:
   enabled: false
   server_name: ""
@@ -111,8 +112,8 @@ querylog:
   interval: {{ adguard_querylog_interval }}
   size_memory: 1000
   enabled: {{ adguard_querylog_enabled | lower }}
-  ignored_enabled: false
   file_enabled: true
+  ignored_enabled: false
 statistics:
   dir_path: ""
   ignored: []
@@ -132,22 +133,22 @@ user_rules:
   - '{{ rule }}'
 {% endfor %}
 dhcp:
-  enabled: {{ adguard_dhcp_enabled | lower }}
-  interface_name: ""
-  local_domain_name: lan
   dhcpv4:
     gateway_ip: ""
-    subnet_mask: ""
     range_start: ""
     range_end: ""
-    lease_duration: 86400
-    icmp_timeout_msec: 1000
+    subnet_mask: ""
     options: []
+    icmp_timeout_msec: 1000
+    lease_duration: 86400
   dhcpv6:
     range_start: ""
     lease_duration: 86400
     ra_slaac_only: false
     ra_allow_slaac: false
+  interface_name: ""
+  local_domain_name: lan
+  enabled: {{ adguard_dhcp_enabled | lower }}
 filtering:
   blocking_ipv4: ""
   blocking_ipv6: ""
@@ -189,23 +190,23 @@ filtering:
   protection_enabled: true
 clients:
   runtime_sources:
-    whois: true
     arp: true
-    rdns: true
     dhcp: true
     hosts: true
+    rdns: true
+    whois: true
   persistent: []
 log:
-  enabled: true
   file: ""
+  max_age: 3
   max_backups: 0
   max_size: 100
-  max_age: 3
   compress: false
+  enabled: true
   local_time: false
   verbose: false
 os:
   group: ""
   user: ""
   rlimit_nofile: 0
-schema_version: 34
+schema_version: 35

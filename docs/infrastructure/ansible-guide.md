@@ -134,6 +134,8 @@ Role structure: `tasks/main.yml` includes subtasks (`directories.yml`, `deploy.y
 
 **Web-configured services** (a service that keeps its own config in a database or JSON file): the role owns only the fields it declares, reads them back, rewrites on drift, and restarts through a handler because the file is bind-mounted. `arr_stack` is the worked example: Seerr's Radarr, Sonarr, and Jellyfin endpoints live in `/opt/arr-stack/config/overseerr/settings.json`, so `tasks/seerr_settings.yml` compares only those keys, writes with the file's existing owner and mode, and then proves the endpoints answer from inside the container. Compare only the declared keys - Seerr rewrites the file in its own shape on every save, so a whole-document comparison would report drift forever.
 
+**Wholesale-owned config where the app also writes its own keys**: a template that rewrites the whole file must still carry every key that *gates behaviour*, even when the app wrote that key itself during its own migration - but it must not carry the app's bookkeeping. `hermes` is the worked example since its v0.23 upgrade. Plugin loading is a strict opt-in allow-list (`hermes_cli/plugins._get_enabled_plugins()`, `None` = nothing enabled) and nothing re-derives it, so a template without `plugins.enabled` loads no plugin at all, the Home Assistant gateway platform goes inert, and the rendered file still looks complete: the only trace is `Skipping invalid routing entry ... 'homeassistant' is not a valid Platform` at WARNING, plus the role's Home Assistant WebSocket assert failing. The template therefore renders `plugins.enabled: [homeassistant, qqbot, weixin]` exactly as Hermes writes it (`qqbot` and `weixin` are its bundled defaults and stay inert without tokens), while `_config_version`, `_left_core_*`, `known_plugin_toolsets` and `_default_plugins_installed` stay untemplated because they are the gateway's own bookkeeping, not the role's decision. Two of them never come back (`_config_version` and `_default_plugins_installed`, both tolerated as absent), and the three markers (`_left_core_installed`, `_left_core_scoped`, `known_plugin_toolsets`) are re-added on the next start, which is why a `--check --diff` run still reports exactly those three keys as the only change on that file.
+
 **Assert what cannot be written.** Seerr fixes its media server type during setup and offers no path to change it afterwards: the settings menu renders Plex *or* Jellyfin/Emby depending on `main.mediaServerType`, and the Jellyfin login refuses unless the type matches. Switching servers is therefore a deliberate `/setup` run - set `main.mediaServerType` to `4` (`NOT_CONFIGURED`) and `public.initialized` to `false`, restart, then complete `/setup` with the Jellyfin admin - and the role only asserts the result (`main.mediaServerType` is Jellyfin, every declared library is enabled with a real 32-character item id). A re-initialised instance that falls back to Plex fails the play instead of silently losing availability tracking.
 
 **Native binary installs** (no Docker): AdGuard Home on LXC, node-exporter, Alloy, Omada Controller (.deb).
@@ -230,6 +232,63 @@ ansible-playbook provision-lxc.yml --tags lxc-startup-reconcile    # declared LX
 ansible-playbook provision-truenas.yml                             # VM 100 knobs + gate hookscript
 ansible-playbook site.yml --tags autostart-reconcile --limit n5p   # reconciler unit
 ```
+
+## Restore Points (VM snapshots, ZFS dataset snapshots)
+
+The rollback net before an upgrade window is two mechanisms, split by what the
+backing storage supports:
+
+- **VMs - `qm` snapshots, weekly.** `roles/proxmox/tasks/snapshot_cron.yml`
+deploys `/usr/local/sbin/snapshot-vms.sh` plus a Sunday 02:00 cron. It snapshots
+every VM in `vars/vms.yml` carrying `snapshot_weekly: true`, keeps the last 4
+`auto-*` snapshots per VM, and is safe to run by hand before a window. That
+currently takes a real snapshot for `dev` (148) only: QEMU internal snapshots
+need a qcow2 root disk, and `containers` (111) runs `vm-111-disk-0.raw` on
+`truenas-vms`, so `qm snapshot 111` answers `snapshot feature is not available`.
+The flag stays on 111 as latent coverage - it becomes real after a rebuild onto
+a qcow2 disk or snapshot-capable storage. Adding the flag to another VM's entry
+brings it in on the next converge. Roll back a VM with `qm rollback <vmid>
+<snapname>`.
+- **Every guest - a ZFS snapshot of `tank/proxmox-vms`.** Each LXC rootfs volume
+and VM 111's raw root disk is a file on that TrueNAS dataset, so the PVE-side
+mechanisms cannot reach them: `pct snapshot` answers `snapshot feature is not
+available` for any LXC whose rootfs sits on NFS `truenas-vms`, and `qm snapshot`
+answers the same for 111. `vzdump` fails too - its tar runs inside a child user
+namespace via `lxc-usernsexec`, so an unprivileged container whose files belong
+to another uid (immich's Postgres data is 999:999) dies with "Permission
+denied" on every such file; reproduced twice on 2026-12-06, and excluding
+`/var/lib/docker` and `/var/lib/containerd` removed the overlayfs errors but not
+this one. The ZFS snapshot is instant, uid-independent and covers every guest
+disk including 111.
+
+  `tank/proxmox-vms` is listed in `zfs_snapshot_datasets` in
+  `host_vars/tn-storage.yml`, so `configure-truenas.yml` creates the house daily
+  00:00 task for it (`auto-%Y-%m-%d_%H-%M`, one-week retention) and skips it
+  thereafter. Before a window, take a one-off named snapshot so the daily
+  retention cannot prune it:
+
+```bash
+ansible-playbook configure-truenas.yml --check --diff --limit tn-storage --start-at-task "Get datasets that already have a snapshot task"
+ansible tn-storage -b -m shell -a 'midclt call zfs.snapshot.create "{\"dataset\":\"tank/proxmox-vms\",\"name\":\"pre-upgrade-YYYY-MM-DD\"}"'
+zfs list -t snapshot -o name,used,creation tank/proxmox-vms   # on tn-storage
+```
+
+  The snapshot is non-recursive and free while nothing writes (`used` 0B); it
+grows by whatever the guest disks change. A **rollback is dataset-wide**:
+`zfs rollback tank/proxmox-vms@pre-upgrade-...` reverts every guest on the
+dataset together - all LXC rootfs volumes and VM 111 - so a single-service
+restore has to pull that guest's disk file out of a clone instead.
+
+```bash
+ansible-playbook site.yml --tags proxmox            # deploys the weekly VM snapshot script
+ansible n5p -b -m shell -a '/usr/local/sbin/snapshot-vms.sh'
+```
+
+Known follow-up, not done in the December 2026 window: VM 111 has no live
+snapshot because its root disk is raw on NFS. Converting it to qcow2
+(`qm move-disk 111 scsi0 truenas-vms --format qcow2`) needs the containers VM
+stopped, so it belongs to a deliberate rebuild or a planned outage, not to an
+upgrade window.
 
 ## PostgreSQL Major Version Upgrades (Docker)
 

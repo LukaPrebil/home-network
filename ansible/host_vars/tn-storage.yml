@@ -203,3 +203,9 @@ zfs_snapshot_datasets:
   - "{{ zfs_pool_name }}/pds"
   - "{{ zfs_pool_name }}/uptime-kuma"
   - "{{ zfs_pool_name }}/rustfs"
+  # Every guest disk - each LXC rootfs and VM 111's raw root disk - is a file on
+  # this dataset. PVE can neither snapshot an NFS-rootfs guest nor reliably
+  # vzdump an unprivileged container whose files belong to other uids, so this
+  # snapshot is the only per-guest restore path; a rollback reverts the whole
+  # dataset, not one guest.
+  - "{{ zfs_pool_name }}/proxmox-vms"

@@ -16,7 +16,7 @@ plus `ansible/configure-truenas.yml` (zvol, iSCSI target, snapshot task), and
 | --- | --- |
 | S3 endpoint | `http://192.168.30.140:9000` (VLAN 30 bind only, never the WAN) |
 | Console (port 9001) | disabled - `RUSTFS_CONSOLE_ENABLE=false` |
-| Container | `rustfs`, image `rustfs/rustfs:1.0.4`, `restart: unless-stopped` |
+| Container | `rustfs`, image `rustfs/rustfs:1.0.7`, `restart: unless-stopped` |
 | Runtime user | uid/gid `10001:10001` (the image's own `rustfs` user, no root) |
 | Compose / env / rc config | `/opt/rustfs/` (`docker-compose.yml`, `rustfs.env` 0600, `rc/config.toml` 0600) |
 | Data path (host) | `/mnt/rustfs`, XFS label `rustfs-data` |
@@ -53,7 +53,7 @@ the container's uid so no secret is ever in a command line:
 ```bash
 # on the containers VM (192.168.30.140)
 R() { docker run --rm -i --env XDG_CONFIG_HOME=/cfg \
-  --volume /opt/rustfs/rc:/cfg/rc:ro rustfs/rc:v0.1.37 "$@"; }
+  --volume /opt/rustfs/rc:/cfg/rc:ro rustfs/rc:v0.1.38 "$@"; }
 ```
 
 Aliases in `/opt/rustfs/rc/config.toml`: `local` (root credential), plus one per
@@ -352,7 +352,7 @@ fails with `403` while local runs succeed.
   and every alias change with it; it buys clarity and nothing else.
 - **`/health` needs no credential.** It is a liveness endpoint; the deploy's
   readiness check is the authenticated bucket listing precisely because of that.
-- **`rc admin policy` needs a recent `rustfs/rc`.** Pinned at v0.1.37, which is verified; very early CLI builds return
+- **`rc admin policy` needs a recent `rustfs/rc`.** Pinned at v0.1.38, which is verified; very early CLI builds return
   `HTTP 501 NotImplemented` against a server that does implement the call.
 - **Deleting a versioned bucket is not `rc rb`.** `R object remove
   <bucket>/ --recursive --versions --force` clears data versions but leaves

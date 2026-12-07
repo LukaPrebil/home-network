@@ -79,6 +79,22 @@ terminal:
 # also where the per-entity reasons live. The mower pair is commented out while
 # the mower sits in winter storage - a wake that cannot act is waste.
 {% if hermes_enable_homeassistant %}
+# Plugin loading is a strict opt-in allow-list: nothing re-derives
+# plugins.enabled, so a config without this block loads no plugin at all and the
+# Home Assistant platform below sits inert while the gateway logs "Skipping
+# invalid routing entry ... 'homeassistant' is not a valid Platform". The
+# upgrade to v0.23 moved the platform into the plugin tree and this role's
+# wholesale rewrite dropped the key, which disconnected Home Assistant on the
+# next converge (2026-12-07). The entry list mirrors what Hermes itself writes,
+# so the rendered file does not drift from the migrated one: qqbot and weixin
+# are its bundled default plugins and stay inert without a token.
+plugins:
+  enabled:
+    - homeassistant
+    - qqbot
+    - weixin
+  disabled: []
+
 platforms:
   homeassistant:
     extra:
