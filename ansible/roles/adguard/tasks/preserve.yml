@@ -1,0 +1,53 @@
+---
+# Pre-bump rollback artifacts for AdGuard Home.
+#
+# A native install has no package-downgrade path, so the rollback is the binary
+# and the config that are running right now. Both are copied once into
+# adguard_preserve_dir and never overwritten on a later converge: after the bump
+# that copy is the only pre-bump artifact left on the host, and re-copying would
+# silently replace it with the new build.
+#
+# The config holds the admin bcrypt hash, which is why native.yml renders it
+# under no_log - both copy tasks carry the same no_log.
+
+- name: Ensure the AdGuard rollback artifact directory exists
+  ansible.builtin.file:
+    path: "{{ adguard_preserve_dir }}"
+    state: directory
+    mode: '0755'
+
+- name: Read the running AdGuard Home version
+  ansible.builtin.command:
+    cmd: "{{ adguard_install_dir }}/AdGuardHome --version"
+  register: adguard_preserve_version
+  changed_when: false
+  # Read-only probe: run under --check too, otherwise the register is empty and
+  # the two copy task names render with a gap where the version belongs.
+  check_mode: false
+
+- name: Stat the preserved AdGuard Home binary
+  ansible.builtin.stat:
+    path: "{{ adguard_preserve_dir }}/AdGuardHome"
+  register: adguard_preserve_binary_stat
+
+- name: Stat the preserved AdGuard Home config
+  ansible.builtin.stat:
+    path: "{{ adguard_preserve_dir }}/AdGuardHome.yaml"
+  register: adguard_preserve_config_stat
+
+- name: Copy the running AdGuard Home binary into the rollback directory, running version {{ adguard_preserve_version.stdout | trim }}
+  ansible.builtin.copy:
+    src: "{{ adguard_install_dir }}/AdGuardHome"
+    dest: "{{ adguard_preserve_dir }}/AdGuardHome"
+    remote_src: true
+    mode: '0755'
+  when: not adguard_preserve_binary_stat.stat.exists
+
+- name: Copy the live AdGuard Home config into the rollback directory, running version {{ adguard_preserve_version.stdout | trim }}
+  ansible.builtin.copy:
+    src: "{{ adguard_work_dir }}/AdGuardHome.yaml"
+    dest: "{{ adguard_preserve_dir }}/AdGuardHome.yaml"
+    remote_src: true
+    mode: '0600'
+  no_log: true
+  when: not adguard_preserve_config_stat.stat.exists

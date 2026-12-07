@@ -3,10 +3,10 @@
 
 # Version pinning. Both halves are pinned: the server, and the `rc` CLI that the
 # readiness check and the IAM key tasks drive.
-rustfs_version: "1.0.4"
+rustfs_version: "1.0.7"
 rustfs_image: "rustfs/rustfs:{{ rustfs_version }}"
 rustfs_container_name: "rustfs"
-rustfs_rc_version: "v0.1.37"
+rustfs_rc_version: "v0.1.38"
 rustfs_rc_image: "rustfs/rc:{{ rustfs_rc_version }}"
 
 # Directories

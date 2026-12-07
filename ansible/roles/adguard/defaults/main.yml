@@ -2,7 +2,7 @@
 # AdGuard Home role defaults
 
 # Installation
-adguard_version: "v0.107.80"
+adguard_version: "v1.0.1"
 adguard_install_dir: "/opt/adguardhome"
 adguard_work_dir: "/var/lib/adguardhome"
 adguard_config_dir: "/etc/adguardhome"
@@ -19,6 +19,11 @@ adguard_arch_map:
 # One-time teardown of a pre-existing AdGuard Docker deployment before the native
 # service binds port 53. Set true only on a host migrating Docker -> native (rpi4).
 adguard_migrate_from_docker: false
+
+# Where tasks/preserve.yml copies the pre-bump binary and config. A fixed path,
+# not a version-suffixed one: the copy is written once and the next converge
+# must find the same artifact, not a second directory named after the new build.
+adguard_preserve_dir: "/root/adguardhome-pre-v1"
 
 # Network configuration
 adguard_bind_host: "0.0.0.0"

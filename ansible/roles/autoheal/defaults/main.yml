@@ -5,9 +5,14 @@
 # Docker image. Pinned to a digest: autoheal_version is the tag the digest was
 # captured from (kept for readability), autoheal_image_digest is the immutable
 # pin actually pulled. Upgrade = re-capture the running digest and bump both.
+#
+# The tag stays "latest" on purpose. The newest release tag (1.2.0) dates from
+# 2021, while "latest" is a continuously rebuilt float from the current source,
+# so pinning the release tag would ship a five-year-old layer set. The digest is
+# what makes "latest" reproducible.
 autoheal_image: "willfarrell/autoheal"
 autoheal_version: "latest"
-autoheal_image_digest: "sha256:9e55551fa5b4d082f40effefcdb27d9f400a4e43f11e3acf05a068a32457ca5c"
+autoheal_image_digest: "sha256:1d3946b4d6f2858fb5ff22f0f46f96fa1af42ea826a671a1ea29e23f5ea1aa36"
 autoheal_image_ref: "{{ autoheal_image }}:{{ autoheal_version }}{{ ('@' + autoheal_image_digest) if autoheal_image_digest else '' }}"
 
 # Container name

@@ -54,6 +54,9 @@ services:
       PAPERLESS_OCR_LANGUAGES: {{ paperless_ngx_ocr_install_languages }}
       PAPERLESS_ADMIN_USER: {{ paperless_ngx_admin_user }}
       PAPERLESS_URL: https://documents.{{ traefik_domain | default('lukapg.dev') }}
+      # v3.5 stopped deriving the allowed hosts from PAPERLESS_URL beyond that
+      # hostname plus localhost; state the public host explicitly.
+      PAPERLESS_ALLOWED_HOSTS: documents.lukapg.dev
 
 networks:
   {{ paperless_ngx_docker_network }}:
