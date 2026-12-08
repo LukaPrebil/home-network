@@ -35,6 +35,11 @@ import {
 }
 
 import {
+  to = cloudflare_zone_setting.lukapg["tls_client_auth"]
+  id = "e392a344536e78c92935b787d58c8ad2/tls_client_auth"
+}
+
+import {
   to = cloudflare_zone_setting.lukapg_security_header
   id = "e392a344536e78c92935b787d58c8ad2/security_header"
 }

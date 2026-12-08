@@ -100,3 +100,11 @@ traefik_crowdsec_bouncer_key: ""  # Set in host_vars, vault-encrypted
 
 # Logs directory (used when CrowdSec is enabled for shared access log volume)
 traefik_logs_dir: "{{ traefik_base_dir }}/logs"
+
+# Authenticated Origin Pulls. Cloudflare's edge presents a client certificate and
+# Traefik verifies it against the CA in files/, so a request that reaches the
+# origin without one is refused. Set false to accept clients without a
+# certificate, which is the rollback when a route breaks.
+traefik_aop_enforced: true
+traefik_aop_ca_file: "{{ traefik_file_provider_directory }}/cloudflare-aop-ca.crt"
+traefik_aop_ca_container_path: /etc/traefik/dynamic/cloudflare-aop-ca.crt
