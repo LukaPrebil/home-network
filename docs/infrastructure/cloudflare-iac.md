@@ -340,6 +340,24 @@ tables on every daemon restart. Private sources are RFC1918 plus the tailnet ran
 must stay scoped with `iifname eth0`: matching Docker bridges (`172.16.0.0/12`) also catches
 container egress, and Traefik then cannot download its plugins.
 
+### The deployed certificate is classical, not post-quantum
+
+`scripts/mint-aop-cert.sh` mints ML-DSA. That pair does not work with Traefik 3.8.1 on
+go1.27.4: with the zone-level certificate enabled, every public route returned 520 and no
+request reached the access log, while the same configuration with an ECDSA P-256 pair from
+the same shape of CA worked on the first try. The verifier, not Cloudflare, is the blocker.
+
+So the zone runs an ECDSA P-256 CA and leaf, minted by the same commands with
+`-algorithm EC -pkeyopt ec_paramgen_curve:P-256`. The mechanism is what matters: the origin
+trusts only this zone's CA, and Cloudflare's shared certificate is refused. Replacing the
+pair with ML-DSA is one reissue away once Traefik's Go build can verify the chain; test it
+on a spare hostname before switching.
+
+The Global toggle (`tls_client_auth`) must stay on. Turning it off makes Cloudflare present
+nothing at all, and the origin then refuses every request. With zone-level enabled, the
+zone certificate takes precedence, so the shared one is not what gets presented, and it
+would be rejected if it were.
+
 ### Certificates and keys
 
 `scripts/mint-aop-cert.sh` mints an ML-DSA-44 CA and a one-year client certificate with OpenSSL

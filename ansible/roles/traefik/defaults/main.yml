@@ -109,7 +109,6 @@ traefik_aop_enforced: true
 # During the swap both CAs are trusted: Cloudflare's shared bundle and the one this
 # repo minted. Drop the shared one once the zone-level certificate is confirmed.
 traefik_aop_ca_files:
-  - cloudflare-aop-ca.crt
   - aop-ca.crt
 
 # LAN door. Nothing dials it directly: an nftables redirect sends private sources

@@ -46,6 +46,8 @@ locals {
     # Authenticated Origin Pulls. Traefik verifies Cloudflare's client certificate
     # against a CA pinned in the role, so a request that reaches the origin without
     # one is refused there.
+    # AOP presents nothing at all with this off, so it stays on; the origin refuses
+    # Cloudflare's shared certificate anyway, because it trusts only the zone CA.
     tls_client_auth = "on"
   }
 
