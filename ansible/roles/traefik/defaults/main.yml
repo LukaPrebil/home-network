@@ -2,7 +2,8 @@
 # Traefik role default variables
 
 # Traefik version
-traefik_version: "v3.8.0"
+# v3.8.1 is the first release that accepts PQ groups in tls.options.curvePreferences.
+traefik_version: "v3.8.1"
 
 # Traefik directories
 traefik_base_dir: "/opt/traefik"

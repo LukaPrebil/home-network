@@ -69,6 +69,46 @@
         enabled: true
         state: started
 
+# Floor, not blanket latest: upgrade only when below the PQ minimum.
+- name: Read the installed Tailscale version
+  ansible.builtin.command: tailscale version
+  register: tailscale_version_probe
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags: tailscale
+
+- name: Upgrade Tailscale when it predates the post-quantum handshake
+  # noqa: package-latest - the upgrade is gated on the version floor above.
+  when:
+    - not ansible_check_mode
+    - tailscale_version_probe.rc != 0 or
+      (tailscale_version_probe.stdout_lines[0] | default('0')) is version(tailscale_min_version, '<')
+  ansible.builtin.apt:
+    name: tailscale
+    state: latest
+  register: tailscale_upgrade
+  notify: Restart tailscaled
+  tags: tailscale
+
+- name: Re-read the Tailscale version after the upgrade
+  ansible.builtin.command: tailscale version
+  register: tailscale_version_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  tags: tailscale
+
+- name: Assert Tailscale is new enough for the post-quantum handshake
+  when: not ansible_check_mode
+  ansible.builtin.assert:
+    that:
+      - (tailscale_version_check.stdout_lines[0] | default('0')) is version(tailscale_min_version, '>=')
+    fail_msg: >-
+      Tailscale {{ tailscale_version_check.stdout_lines[0] | default('unknown') }} is below
+      {{ tailscale_min_version }}, so this node negotiates classical WireGuard.
+  tags: tailscale
+
 # Read-only probe; runs even under --check (check_mode false) so the
 # enrolment gate below always has a real rc to evaluate. On a host where
 # the binary is absent the command fails, failed_when false absorbs it,

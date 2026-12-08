@@ -11,6 +11,8 @@ tailscale_accept_dns: false         # keep host DNS authoritative (AdGuard etc.)
 tailscale_accept_routes: false      # don't accept advertised subnet routes
 tailscale_authkey: ""               # vault'd one-shot key; empty = skip up
 tailscale_extra_args: []
+# One lagging peer silently falls back to classical WireGuard, so both ends need the hybrid.
+tailscale_min_version: "1.106"
 # Subnet routes this host advertises to the tailnet.
 tailscale_advertise_routes: []
 # Whether this host is a subnet router at all. Distinct from the route list: an
