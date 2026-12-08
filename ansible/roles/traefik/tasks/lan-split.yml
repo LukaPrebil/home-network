@@ -1,0 +1,43 @@
+---
+# Give LAN clients their own Traefik door without weakening the WAN one.
+#
+# Private sources are redirected from 443 to the LAN entrypoint before Docker's
+# own dstnat rules see the packet, so the URL, the port and the certificate stay
+# the same while the client certificate requirement stays on the WAN path.
+
+- name: Create the nftables drop-in directory
+  ansible.builtin.file:
+    path: "{{ traefik_aop_lan_nft_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Deploy the LAN split ruleset
+  ansible.builtin.template:
+    src: aop-lan-split.nft.j2
+    dest: "{{ traefik_aop_lan_nft_file }}"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reload the LAN split
+
+- name: Deploy the LAN split unit
+  ansible.builtin.template:
+    src: aop-lan-split.service.j2
+    dest: /etc/systemd/system/aop-lan-split.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify:
+    - Reload systemd
+    - Reload the LAN split
+
+- name: Enable and start the LAN split
+  # Not dry-runnable: check mode writes no unit file, so systemd cannot find it.
+  when: not ansible_check_mode
+  ansible.builtin.systemd:
+    name: aop-lan-split
+    enabled: true
+    state: started
+    daemon_reload: true

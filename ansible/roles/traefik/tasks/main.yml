@@ -14,6 +14,12 @@
     - docker
     - network
 
+- name: Include LAN split tasks
+  ansible.builtin.include_tasks: lan-split.yml
+  tags:
+    - traefik
+    - lan-split
+
 - name: Include configuration tasks
   ansible.builtin.include_tasks: config.yml
   tags:

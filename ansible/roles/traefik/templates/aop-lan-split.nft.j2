@@ -1,0 +1,40 @@
+#!/usr/sbin/nft -f
+# Managed by Ansible. Sends LAN clients to Traefik's LAN entrypoint on the same
+# port they already use, so the WAN door can keep requiring a Cloudflare
+# certificate. Own table, priority ahead of Docker's dstnat: Docker rewrites its
+# tables on restart and would not carry a rule added inside them.
+
+table inet {{ traefik_aop_lan_table }} {
+  set lan_v4 {
+    type ipv4_addr
+    flags interval
+    elements = { {% for cidr in traefik_aop_lan_sources_v4 %}{{ cidr }}{% if not loop.last %}, {% endif %}{% endfor %} }
+  }
+
+  set lan_v6 {
+    type ipv6_addr
+    flags interval
+    elements = { {% for cidr in traefik_aop_lan_sources_v6 %}{{ cidr }}{% if not loop.last %}, {% endif %}{% endfor %} }
+  }
+
+  chain prerouting {
+    type nat hook prerouting priority -110; policy accept;
+    iifname "{{ traefik_aop_lan_iface }}" ip saddr @lan_v4 tcp dport {{ traefik_https_port }} redirect to :{{ traefik_lan_port }}
+    iifname "{{ traefik_aop_lan_iface }}" ip saddr @lan_v4 udp dport {{ traefik_https_port }} redirect to :{{ traefik_lan_port }}
+    iifname "{{ traefik_aop_lan_iface }}" ip6 saddr @lan_v6 tcp dport {{ traefik_https_port }} redirect to :{{ traefik_lan_port }}
+    iifname "{{ traefik_aop_lan_iface }}" ip6 saddr @lan_v6 udp dport {{ traefik_https_port }} redirect to :{{ traefik_lan_port }}
+  }
+
+  # The LAN door is reachable only from the same ranges the redirect serves.
+  chain input {
+    type filter hook input priority -10; policy accept;
+    iifname "lo" tcp dport {{ traefik_lan_port }} accept
+    iifname "lo" udp dport {{ traefik_lan_port }} accept
+    ip saddr @lan_v4 tcp dport {{ traefik_lan_port }} accept
+    ip saddr @lan_v4 udp dport {{ traefik_lan_port }} accept
+    ip6 saddr @lan_v6 tcp dport {{ traefik_lan_port }} accept
+    ip6 saddr @lan_v6 udp dport {{ traefik_lan_port }} accept
+    tcp dport {{ traefik_lan_port }} drop
+    udp dport {{ traefik_lan_port }} drop
+  }
+}

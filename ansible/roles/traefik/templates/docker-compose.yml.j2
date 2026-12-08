@@ -18,6 +18,11 @@ services:
 {% if traefik_http3_enabled %}
       - "{{ traefik_https_port }}:443/udp"  # HTTP/3 (QUIC)
 {% endif %}
+      # LAN door, reached through the nftables redirect rather than the WAN
+      - "{{ traefik_lan_port }}:{{ traefik_lan_port }}"
+{% if traefik_http3_enabled %}
+      - "{{ traefik_lan_port }}:{{ traefik_lan_port }}/udp"
+{% endif %}
 {% if traefik_dashboard_enabled %}
       - "{{ traefik_dashboard_port }}:8080"
 {% endif %}

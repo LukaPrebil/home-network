@@ -33,7 +33,9 @@
 # watching the setting.
 
 locals {
-  # Six string-valued settings, shared shape, per-zone values.
+  # The shared shape, per-zone values. lukapg.dev carries one extra: the zone
+  # serves this homelab through Traefik, so it is the only zone with an origin to
+  # authenticate to.
   lukapg_settings = {
     ssl              = "strict"
     always_use_https = "on"
@@ -41,6 +43,10 @@ locals {
     tls_1_3          = "on"
     security_level   = "medium"
     orange_to_orange = "off"
+    # Authenticated Origin Pulls. Traefik verifies Cloudflare's client certificate
+    # against a CA pinned in the role, so a request that reaches the origin without
+    # one is refused there.
+    tls_client_auth = "on"
   }
 
   tnz_settings = {

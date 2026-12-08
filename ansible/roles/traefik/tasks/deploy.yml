@@ -31,6 +31,15 @@
   delay: 5
   changed_when: false
 
+# Port-only: a host-local TLS probe cannot exercise the LAN door, because
+# traffic the host originates never passes the nftables redirect. The handshake
+# is verified from a LAN client instead.
+- name: Wait for the LAN entrypoint to listen
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ traefik_lan_port }}"
+    timeout: 30
+
 - name: Display Traefik deployment status
   ansible.builtin.debug:
     msg:
