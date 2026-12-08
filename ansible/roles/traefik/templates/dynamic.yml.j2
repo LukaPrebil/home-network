@@ -182,13 +182,8 @@ http:
       rule: "Host(`ha.{{ traefik_domain | default('lukapg.dev') }}`)"
       entryPoints:
         - websecure
+        - websecure-lan
       service: homeassistant
-      tls:
-        certResolver: letsencrypt
-        domains:
-          - main: "{{ traefik_domain }}"
-            sans:
-              - "*.{{ traefik_domain }}"
       middlewares:
 {% for mw in _ns.security_mw %}
         - {{ mw }}
@@ -206,13 +201,8 @@ http:
       priority: 100
       entryPoints:
         - websecure
+        - websecure-lan
       service: homeassistant
-      tls:
-        certResolver: letsencrypt
-        domains:
-          - main: "{{ traefik_domain }}"
-            sans:
-              - "*.{{ traefik_domain }}"
       middlewares:
 {% for mw in _ns.security_mw %}
         - {{ mw }}
@@ -228,13 +218,8 @@ http:
       rule: "Host(`kuma.{{ traefik_domain | default('lukapg.dev') }}`)"
       entryPoints:
         - websecure
+        - websecure-lan
       service: uptimekuma
-      tls:
-        certResolver: letsencrypt
-        domains:
-          - main: "{{ traefik_domain }}"
-            sans:
-              - "*.{{ traefik_domain }}"
       middlewares:
 {% for mw in _ns.security_mw %}
         - {{ mw }}
@@ -248,13 +233,8 @@ http:
       rule: "Host(`status.{{ traefik_domain | default('lukapg.dev') }}`)"
       entryPoints:
         - websecure
+        - websecure-lan
       service: uptimekuma
-      tls:
-        certResolver: letsencrypt
-        domains:
-          - main: "{{ traefik_domain }}"
-            sans:
-              - "*.{{ traefik_domain }}"
       middlewares:
 {% for mw in _ns.security_mw %}
         - {{ mw }}
@@ -268,13 +248,8 @@ http:
       rule: "Host(`photos.{{ traefik_domain | default('lukapg.dev') }}`)"
       entryPoints:
         - websecure
+        - websecure-lan
       service: immich
-      tls:
-        certResolver: letsencrypt
-        domains:
-          - main: "{{ traefik_domain }}"
-            sans:
-              - "*.{{ traefik_domain }}"
       middlewares:
 {% for mw in _ns.security_mw %}
         - {{ mw }}
@@ -288,13 +263,8 @@ http:
       rule: "Host(`grafana.{{ traefik_domain | default('lukapg.dev') }}`)"
       entryPoints:
         - websecure
+        - websecure-lan
       service: grafana
-      tls:
-        certResolver: letsencrypt
-        domains:
-          - main: "{{ traefik_domain }}"
-            sans:
-              - "*.{{ traefik_domain }}"
       middlewares:
 {% for mw in _ns.security_mw %}
         - {{ mw }}
@@ -308,13 +278,8 @@ http:
       rule: "Host(`jellyfin.{{ traefik_domain | default('lukapg.dev') }}`)"
       entryPoints:
         - websecure
+        - websecure-lan
       service: jellyfin
-      tls:
-        certResolver: letsencrypt
-        domains:
-          - main: "{{ traefik_domain }}"
-            sans:
-              - "*.{{ traefik_domain }}"
       middlewares:
 {% for mw in _ns.security_mw %}
         - {{ mw }}
@@ -328,13 +293,8 @@ http:
       rule: "Host(`documents.{{ traefik_domain | default('lukapg.dev') }}`)"
       entryPoints:
         - websecure
+        - websecure-lan
       service: paperless
-      tls:
-        certResolver: letsencrypt
-        domains:
-          - main: "{{ traefik_domain }}"
-            sans:
-              - "*.{{ traefik_domain }}"
       middlewares:
 {% for mw in _ns.security_mw %}
         - {{ mw }}
@@ -351,13 +311,8 @@ http:
       rule: "Host(`pds.{{ traefik_domain | default('lukapg.dev') }}`)"
       entryPoints:
         - websecure
+        - websecure-lan
       service: pds
-      tls:
-        certResolver: letsencrypt
-        domains:
-          - main: "{{ traefik_domain }}"
-            sans:
-              - "*.{{ traefik_domain }}"
       middlewares:
 {% for mw in _ns.security_mw %}
         - {{ mw }}
@@ -380,13 +335,8 @@ http:
       rule: "Host(`n5p.{{ traefik_domain | default('lukapg.dev') }}`)"
       entryPoints:
         - websecure
+        - websecure-lan
       service: proxmox
-      tls:
-        certResolver: letsencrypt
-        domains:
-          - main: "{{ traefik_domain }}"
-            sans:
-              - "*.{{ traefik_domain }}"
       middlewares:
         - lan-only
 {% if traefik_crowdsec_enabled | default(false) %}
@@ -400,13 +350,8 @@ http:
       rule: "Host(`tn.{{ traefik_domain | default('lukapg.dev') }}`)"
       entryPoints:
         - websecure
+        - websecure-lan
       service: truenas
-      tls:
-        certResolver: letsencrypt
-        domains:
-          - main: "{{ traefik_domain }}"
-            sans:
-              - "*.{{ traefik_domain }}"
       middlewares:
         - lan-only
 {% if traefik_crowdsec_enabled | default(false) %}
@@ -420,13 +365,8 @@ http:
       rule: "Host(`omada.{{ traefik_domain | default('lukapg.dev') }}`)"
       entryPoints:
         - websecure
+        - websecure-lan
       service: omada
-      tls:
-        certResolver: letsencrypt
-        domains:
-          - main: "{{ traefik_domain }}"
-            sans:
-              - "*.{{ traefik_domain }}"
       middlewares:
         - lan-only
 {% if traefik_crowdsec_enabled | default(false) %}
@@ -440,13 +380,8 @@ http:
       rule: "Host(`adguard.{{ traefik_domain | default('lukapg.dev') }}`)"
       entryPoints:
         - websecure
+        - websecure-lan
       service: adguard
-      tls:
-        certResolver: letsencrypt
-        domains:
-          - main: "{{ traefik_domain }}"
-            sans:
-              - "*.{{ traefik_domain }}"
       middlewares:
         - lan-only
 {% if traefik_crowdsec_enabled | default(false) %}
@@ -464,13 +399,8 @@ http:
       rule: "Host(`ovis.{{ traefik_domain | default('lukapg.dev') }}`)"
       entryPoints:
         - websecure
+        - websecure-lan
       service: ovis
-      tls:
-        certResolver: letsencrypt
-        domains:
-          - main: "{{ traefik_domain }}"
-            sans:
-              - "*.{{ traefik_domain }}"
       middlewares:
 {% for mw in _ns.security_mw %}
         - {{ mw }}
@@ -620,4 +550,22 @@ tls:
       # ALPN protocols (enables HTTP/2 & HTTP/3)
       alpnProtocols:
         - h2      # HTTP/2
+        - http/1.1
+
+    # The LAN door. Same curves, no clientAuth: LAN clients have no Cloudflare
+    # certificate and must keep working when the WAN is down.
+    lan:
+      minVersion: VersionTLS12
+      maxVersion: VersionTLS13
+      sniStrict: true
+      curvePreferences:
+        - X25519MLKEM768
+        - SecP256r1MLKEM768
+        - SecP384r1MLKEM1024
+        - X25519
+        - CurveP256
+        - CurveP384
+        - CurveP521
+      alpnProtocols:
+        - h2
         - http/1.1

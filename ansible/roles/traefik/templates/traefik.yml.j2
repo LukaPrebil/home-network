@@ -72,6 +72,26 @@ entryPoints:
 {% endif %}
 {% endif %}
 
+  # The LAN door: reached only by the nftables redirect, no client certificate.
+  websecure-lan:
+    address: ":{{ traefik_lan_port }}"
+{% if traefik_http3_enabled %}
+    http3:
+      advertisedPort: {{ traefik_lan_port }}
+{% endif %}
+    http:
+      tls:
+        options: lan@file
+{% if traefik_acme_enabled %}
+        certResolver: letsencrypt
+{% if traefik_acme_use_wildcard | default(false) %}
+        domains:
+          - main: "{{ traefik_domain }}"
+            sans:
+              - "*.{{ traefik_domain }}"
+{% endif %}
+{% endif %}
+
   traefik:
     address: ":{{ traefik_dashboard_port }}"
 
