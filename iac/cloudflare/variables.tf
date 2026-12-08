@@ -37,3 +37,28 @@ variable "lukapg_public_ipv4" {
   sensitive   = true
   nullable    = false
 }
+
+variable "aop_leaf_cert" {
+  description = <<-EOT
+    ML-DSA-44 client certificate Cloudflare presents to the origin. Minted by
+    scripts/mint-aop-cert.sh and supplied as TF_VAR_aop_leaf_cert by sops
+    exec-env. The matching CA certificate is committed, because a CA certificate
+    is public; only this leaf key is secret.
+  EOT
+  type        = string
+  sensitive   = true
+  nullable    = true
+  default     = null
+}
+
+variable "aop_leaf_key" {
+  description = <<-EOT
+    Private key for the certificate above, supplied as TF_VAR_aop_leaf_key by
+    sops exec-env. Cloudflare presents the certificate, so it holds a copy by
+    design; this copy is what Terraform uploads on every apply.
+  EOT
+  type        = string
+  sensitive   = true
+  nullable    = true
+  default     = null
+}
