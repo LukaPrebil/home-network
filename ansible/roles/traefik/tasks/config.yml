@@ -129,13 +129,14 @@
 # The dynamic file provider only reads .yml and .toml, so this CA bundle can sit
 # beside dynamic.yml in the same mounted directory. It is read when Traefik builds
 # its TLS config, which is a restart, hence the notify.
-- name: Deploy the Authenticated Origin Pulls CA bundle
+- name: Deploy the Authenticated Origin Pulls CA bundles
   ansible.builtin.copy:
-    src: cloudflare-aop-ca.crt
-    dest: "{{ traefik_aop_ca_file }}"
+    src: "{{ item }}"
+    dest: "{{ traefik_file_provider_directory }}/{{ item }}"
     owner: root
     group: root
     mode: '0644'
+  loop: "{{ traefik_aop_ca_files }}"
   notify: Restart Traefik
 
 - name: Deploy dynamic configuration (middlewares, routers, etc.)

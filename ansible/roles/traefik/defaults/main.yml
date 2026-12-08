@@ -106,8 +106,8 @@ traefik_logs_dir: "{{ traefik_base_dir }}/logs"
 # origin without one is refused. Set false to accept clients without a
 # certificate, which is the rollback when a route breaks.
 traefik_aop_enforced: true
-traefik_aop_ca_file: "{{ traefik_file_provider_directory }}/cloudflare-aop-ca.crt"
-traefik_aop_ca_container_path: /etc/traefik/dynamic/cloudflare-aop-ca.crt
+traefik_aop_ca_files:
+  - aop-ca.crt
 
 # LAN door. Nothing dials it directly: an nftables redirect sends private sources
 # there so they keep their URLs without a Cloudflare certificate.

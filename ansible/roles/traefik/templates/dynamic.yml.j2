@@ -535,7 +535,9 @@ tls:
       # into a failed handshake.
       clientAuth:
         caFiles:
-          - {{ traefik_aop_ca_container_path }}
+{% for ca in traefik_aop_ca_files %}
+          - /etc/traefik/dynamic/{{ ca }}
+{% endfor %}
         clientAuthType: {{ 'RequireAndVerifyClientCert' if traefik_aop_enforced | bool else 'VerifyClientCertIfGiven' }}
       # Modern cipher suites (TLS 1.3 + TLS 1.2 fallback)
       # TLS 1.3 ciphers are negotiated automatically
