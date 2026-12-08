@@ -9,10 +9,6 @@
 # redacts it, but the leaf certificate is only kept out of logs by the same flag.
 
 resource "cloudflare_authenticated_origin_pulls_certificate" "lukapg" {
-  # Absent until a pair is in SOPS, so a merge never fails CI for a key that has not
-  # been added yet.
-  count = var.aop_leaf_cert == null ? 0 : 1
-
   zone_id     = cloudflare_zone.lukapg.id
   certificate = var.aop_leaf_cert
   private_key = var.aop_leaf_key
@@ -22,7 +18,6 @@ resource "cloudflare_authenticated_origin_pulls_certificate" "lukapg" {
 # Global toggle, which uses Cloudflare's shared certificate. This one makes the zone
 # use the certificate uploaded above.
 resource "cloudflare_authenticated_origin_pulls_settings" "lukapg" {
-  count   = var.aop_leaf_cert == null ? 0 : 1
   zone_id = cloudflare_zone.lukapg.id
   enabled = true
 }
