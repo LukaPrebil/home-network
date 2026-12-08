@@ -108,3 +108,17 @@ traefik_logs_dir: "{{ traefik_base_dir }}/logs"
 traefik_aop_enforced: true
 traefik_aop_ca_file: "{{ traefik_file_provider_directory }}/cloudflare-aop-ca.crt"
 traefik_aop_ca_container_path: /etc/traefik/dynamic/cloudflare-aop-ca.crt
+
+# LAN door. Nothing dials it directly: an nftables redirect sends private sources
+# there so they keep their URLs without a Cloudflare certificate.
+traefik_lan_port: 8443
+traefik_aop_lan_table: aop_lan_split
+traefik_aop_lan_iface: eth0
+traefik_aop_lan_nft_file: /etc/nftables.d/aop-lan-split.nft
+traefik_aop_lan_sources_v4:
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+  - 100.64.0.0/10   # tailnet clients are inside the trust boundary
+traefik_aop_lan_sources_v6:
+  - fc00::/7

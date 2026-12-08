@@ -1,0 +1,13 @@
+[Unit]
+Description=Route LAN traffic on 443 to the Traefik LAN entrypoint
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# nft has no "delete if exists", so the delete is allowed to fail on first boot.
+ExecStart=/bin/sh -c '/usr/sbin/nft delete table inet {{ traefik_aop_lan_table }} 2>/dev/null; /usr/sbin/nft -f {{ traefik_aop_lan_nft_file }}'
+
+[Install]
+WantedBy=multi-user.target

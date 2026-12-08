@@ -1,6 +1,15 @@
 ---
 # Handlers for Traefik role
 
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Reload the LAN split
+  ansible.builtin.systemd:
+    name: aop-lan-split
+    state: restarted
+
 - name: Restart Traefik
   community.docker.docker_compose_v2:
     project_src: "{{ traefik_base_dir }}"
