@@ -106,8 +106,6 @@ traefik_logs_dir: "{{ traefik_base_dir }}/logs"
 # origin without one is refused. Set false to accept clients without a
 # certificate, which is the rollback when a route breaks.
 traefik_aop_enforced: true
-# During the swap both CAs are trusted: Cloudflare's shared bundle and the one this
-# repo minted. Drop the shared one once the zone-level certificate is confirmed.
 traefik_aop_ca_files:
   - aop-ca.crt
 
