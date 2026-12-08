@@ -17,3 +17,13 @@ resource "cloudflare_authenticated_origin_pulls_certificate" "lukapg" {
   certificate = var.aop_leaf_cert
   private_key = var.aop_leaf_key
 }
+
+# Zone-level enablement is its own endpoint, not a zone setting: tls_client_auth is
+# the Global toggle, which uses Cloudflare's shared certificate. This one makes the
+# zone use the certificate uploaded above, and it is gated on that certificate
+# existing so enabling it can never point at nothing.
+resource "cloudflare_authenticated_origin_pulls_settings" "lukapg" {
+  count   = var.aop_leaf_cert == null ? 0 : 1
+  zone_id = cloudflare_zone.lukapg.id
+  enabled = true
+}
