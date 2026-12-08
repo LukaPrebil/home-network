@@ -26,6 +26,11 @@ repository is archivable forever and the ciphertext should stay closed against
 an attacker who stores it now to attack later. Unlike a passphrase-derived
 scheme, there is nothing in the published file that can be attacked by guessing.
 
+The one key that deliberately lives outside both the repository and its SOPS file is the
+Authenticated Origin Pulls CA private key. It can mint origin identities, so it sits in the
+operator's password manager under the name recorded in
+`docs/infrastructure/cloudflare-iac.md`, and the CA certificate it signs is public and committed.
+
 Everything else that looks like a credential in the tracked files is a
 placeholder in a `*.example` file, or a Jinja template variable that gets filled
 in at deploy time.

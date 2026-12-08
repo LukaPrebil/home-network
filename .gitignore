@@ -59,3 +59,6 @@ keys.txt
 
 # Local artifacts
 backups/
+
+# Certificate material minted by scripts/mint-aop-cert.sh
+/aop-certs/
