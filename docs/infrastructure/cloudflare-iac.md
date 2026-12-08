@@ -342,16 +342,23 @@ container egress, and Traefik then cannot download its plugins.
 
 ### The deployed certificate is classical, not post-quantum
 
-`scripts/mint-aop-cert.sh` mints ML-DSA. That pair does not work with Traefik 3.8.1 on
-go1.27.4: with the zone-level certificate enabled, every public route returned 520 and no
-request reached the access log, while the same configuration with an ECDSA P-256 pair from
-the same shape of CA worked on the first try. The verifier, not Cloudflare, is the blocker.
+`scripts/mint-aop-cert.sh` mints ML-DSA. That pair does not work with Traefik 3.8.1, and the
+cause is in Go, not in Traefik or Cloudflare. A trace of the origin's CertificateRequest shows
+`signature_algorithms` advertising `mldsa44` and `signature_algorithms_cert` omitting it.
+RFC 8446 makes the second list authoritative for certificate signatures, so Cloudflare reads
+it as "no ML-DSA certificates accepted" and never offers the AOP chain. The handshake dies
+before any HTTP request, which is the 520 with nothing in the access log.
+
+Go 1.27.4 dropped ML-DSA from that list to appease middleboxes (golang/go#82536), and the
+upstream fix is to stop sending `signature_algorithms_cert` at all, in Go 1.28
+(go.dev/doc/go1.28). No Traefik setting changes it, because the list is computed inside
+`crypto/tls`. An ECDSA P-256 pair from the same shape of CA works today.
 
 So the zone runs an ECDSA P-256 CA and leaf, minted by the same commands with
 `-algorithm EC -pkeyopt ec_paramgen_curve:P-256`. The mechanism is what matters: the origin
-trusts only this zone's CA, and Cloudflare's shared certificate is refused. Replacing the
-pair with ML-DSA is one reissue away once Traefik's Go build can verify the chain; test it
-on a spare hostname before switching.
+trusts only this zone's CA, and Cloudflare's shared certificate is refused. Switching to
+ML-DSA is one reissue and one upload once Traefik ships a Go release that stops sending
+`signature_algorithms_cert`; test it on a spare hostname before switching.
 
 The Global toggle (`tls_client_auth`) must stay on. Turning it off makes Cloudflare present
 nothing at all, and the origin then refuses every request. With zone-level enabled, the
