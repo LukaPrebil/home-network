@@ -318,3 +318,49 @@ DNS changes.
   that one `import` block, apply the recreate, then put the block back. The blocks
   are insurance against a lost state, not a guarantee that every plan is a full
   description of intent.
+
+## Authenticated Origin Pulls
+
+Traefik listens on `192.168.60.142` and the router forwards WAN 80/443 to it, so the origin is
+reachable without Cloudflare unless something checks who is calling. Authenticated Origin Pulls
+makes the edge present a client certificate and Traefik verify it. Without one, the WAF, the
+per-route rate limits and CrowdSec can all be skipped by talking to the origin directly.
+
+Two doors share port 443:
+
+- **Cloudflare**, on the `default` TLS option, which requires and verifies the client certificate.
+- **LAN clients**, on the `websecure-lan` entrypoint on 8443, which asks for no certificate because
+  nothing at home holds Cloudflare's. AdGuard rewrites seven public names to the origin
+  (`ansible/roles/adguard/defaults/main.yml`), and those names must keep working with the WAN down.
+
+The choice is made before Traefik sees the connection, by the `aop_lan_split` nftables table that
+`ansible/roles/traefik/templates/aop-lan-split.nft.j2` declares and the `aop-lan-split` unit loads.
+It owns its table, at a prerouting priority ahead of Docker's, because Docker rewrites its own
+tables on every daemon restart. Private sources are RFC1918 plus the tailnet ranges. The redirect
+must stay scoped with `iifname eth0`: matching Docker bridges (`172.16.0.0/12`) also catches
+container egress, and Traefik then cannot download its plugins.
+
+### Certificates and keys
+
+`scripts/mint-aop-cert.sh` mints an ML-DSA-44 CA and a one-year client certificate with OpenSSL
+3.5 or later. Three outputs matter:
+
+| Output | Where it goes |
+| --- | --- |
+| `ca.crt` | committed as `ansible/roles/traefik/files/aop-ca.crt`, which the role installs and Traefik loads as `caFiles` |
+| `ca.key` | the password manager, entry **homelab AOP CA (lukapg.dev)**, and nowhere else |
+| `leaf.crt` `leaf.key` | `iac/secrets.sops.yaml` as `AOP_LEAF_CERT` and `AOP_LEAF_KEY`, which Terraform uploads |
+
+A CA certificate is public by nature, so it lives in git. Only the two private keys are secret, and
+the CA key is deliberately outside the repository: it can mint identities, and losing it costs a
+leaf reissue, not an outage.
+
+Renewal is the annual run of the script against the existing CA, then the SOPS paste and a
+Cloudflare apply. The leaf expiry is surfaced by the zone's certificate expiration notification in
+the Cloudflare dashboard.
+
+### Rollback
+
+Set `traefik_aop_enforced: false` and deploy. That switches the `default` option from
+`RequireAndVerifyClientCert` to `VerifyClientCertIfGiven`, so Cloudflare is still verified but a
+certificate is no longer demanded, and every route works again without touching Cloudflare.
