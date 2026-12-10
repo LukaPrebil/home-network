@@ -385,7 +385,9 @@ leaf reissue, not an outage.
 Renewal is the annual run of the script against the existing CA, then three updates: paste the
 pair into `iac/secrets.sops.yaml`, set `TF_VAR_AOP_LEAF_CERT` and `TF_VAR_AOP_LEAF_KEY` as
 repository secrets, and apply. The zone's certificate expiration notification
-(`cloudflare_notification_policy.aop_certificate_expiry`) emails ahead of the date.
+(`cloudflare_notification_policy.aop_certificate_expiry`) emails ahead of the date. It was
+created in the dashboard first, so `imports_alerting.tf` adopts it by id instead of adding a
+second policy for the same event.
 
 ### Rollback
 
