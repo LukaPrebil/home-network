@@ -385,9 +385,8 @@ leaf reissue, not an outage.
 Renewal is the annual run of the script against the existing CA, then three updates: paste the
 pair into `iac/secrets.sops.yaml`, set `TF_VAR_AOP_LEAF_CERT` and `TF_VAR_AOP_LEAF_KEY` as
 repository secrets, and apply. A different pair changes the fingerprint in
-`iac/cloudflare/aop.tf`, which replaces the certificate on its own; no extra flag to remember.
-The replace exists because the provider cannot update this resource in place. The certificate
-expiration notification
+`iac/cloudflare/aop.tf`, which replaces the certificate, because the provider cannot update it in
+place. The certificate expiration notification
 (`cloudflare_notification_policy.aop_certificate_expiry`) emails ahead of the date. It was
 created in the dashboard first, so `imports_alerting.tf` adopts it by id instead of adding a
 second policy for the same event.
