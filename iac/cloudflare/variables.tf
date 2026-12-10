@@ -47,8 +47,7 @@ variable "aop_leaf_cert" {
   EOT
   type        = string
   sensitive   = true
-  nullable    = true
-  default     = null
+  nullable    = false
 }
 
 variable "aop_leaf_key" {
@@ -59,6 +58,17 @@ variable "aop_leaf_key" {
   EOT
   type        = string
   sensitive   = true
-  nullable    = true
-  default     = null
+  nullable    = false
+}
+
+variable "alert_email" {
+  description = <<-EOT
+    Inbox for the certificate expiry notification. The same address already receives the
+    Let's Encrypt notices through traefik_acme_email in host_vars/traefik.yml, so one inbox
+    holds every certificate that can take the public routes down. Ansible and OpenTofu
+    cannot read each other's variables, hence the second copy.
+  EOT
+  type        = string
+  nullable    = false
+  default     = "luka.prebil.grintal@proton.me"
 }

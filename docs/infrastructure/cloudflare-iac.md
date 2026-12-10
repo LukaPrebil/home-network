@@ -140,6 +140,8 @@ than skipping silently, so an unconfigured repository shows red, not green.
 | `AWS_SECRET_ACCESS_KEY` | its secret |
 | `TF_VAR_STATE_PASSPHRASE` | the same passphrase as `TF_VAR_state_passphrase` in `iac/secrets.sops.yaml` - without it OpenTofu refuses to read the encrypted state |
 | `TF_VAR_LUKAPG_PUBLIC_IPV4` | the same origin address as `TF_VAR_lukapg_public_ipv4` in `iac/secrets.sops.yaml` - the root requires it, so a run without it fails at the variable rather than planning the records against nothing |
+| `TF_VAR_AOP_LEAF_CERT` | the client certificate, same value as `TF_VAR_aop_leaf_cert` in `iac/secrets.sops.yaml` |
+| `TF_VAR_AOP_LEAF_KEY` | its private key, same value as `TF_VAR_aop_leaf_key`. Both are required rather than optional: with a `count` guard, a CI run that lacked them planned the resources away and destroyed the live certificate, which took every public route down until it was re-applied. A missing variable now fails the run at the variable instead |
 | `TS_OAUTH_CLIENT_ID` | Tailscale OAuth client for an ephemeral `tag:ci` node |
 | `TS_OAUTH_SECRET` | its secret |
 
@@ -380,9 +382,12 @@ A CA certificate is public by nature, so it lives in git. Only the two private k
 the CA key is deliberately outside the repository: it can mint identities, and losing it costs a
 leaf reissue, not an outage.
 
-Renewal is the annual run of the script against the existing CA, then the SOPS paste and a
-Cloudflare apply. The leaf expiry is surfaced by the zone's certificate expiration notification in
-the Cloudflare dashboard.
+Renewal is the annual run of the script against the existing CA, then three updates: paste the
+pair into `iac/secrets.sops.yaml`, set `TF_VAR_AOP_LEAF_CERT` and `TF_VAR_AOP_LEAF_KEY` as
+repository secrets, and apply. The zone's certificate expiration notification
+(`cloudflare_notification_policy.aop_certificate_expiry`) emails ahead of the date. It was
+created in the dashboard first, so `imports_alerting.tf` adopts it by id instead of adding a
+second policy for the same event.
 
 ### Rollback
 
