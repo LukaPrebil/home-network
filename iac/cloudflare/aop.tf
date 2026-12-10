@@ -5,18 +5,33 @@
 # secrets in CI. The matching CA certificate is committed, because a CA certificate is
 # public; only the leaf key is secret.
 
+locals {
+  # trimspace because a SOPS value carries a trailing newline and a repository secret may
+  # not. Without it the two differ by one byte and every CI run plans an update.
+  aop_leaf_fingerprint = sha256(join("", [
+    trimspace(var.aop_leaf_cert),
+    trimspace(var.aop_leaf_key),
+  ]))
+}
+
+# The fingerprint is the rotation trigger. Replacing this resource replaces the certificate
+# with it, so publishing a new leaf is a normal apply rather than an argument somebody has
+# to remember.
+resource "terraform_data" "aop_leaf" {
+  input = local.aop_leaf_fingerprint
+}
+
 resource "cloudflare_authenticated_origin_pulls_certificate" "lukapg" {
   zone_id     = cloudflare_zone.lukapg.id
   certificate = trimspace(var.aop_leaf_cert)
   private_key = trimspace(var.aop_leaf_key)
 
-  # The provider cannot update this resource in place: an update comes back re-encoded and
-  # Terraform aborts with "inconsistent result after apply". The attributes are therefore
-  # ignored, and a new certificate is published with an explicit replace, which is the path
-  # that works. trimspace exists because a SOPS value ends with a newline and a repository
-  # secret may not, which otherwise plans an update on every CI run.
+  # The provider cannot update this resource in place: an update returns the attributes
+  # re-encoded and Terraform aborts with "inconsistent result after apply". Ignoring the
+  # attributes leaves replacement as the only path, which is the one that works.
   lifecycle {
-    ignore_changes = [certificate, private_key]
+    ignore_changes       = [certificate, private_key]
+    replace_triggered_by = [terraform_data.aop_leaf]
   }
 }
 
