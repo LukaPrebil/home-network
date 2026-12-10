@@ -391,6 +391,13 @@ place. The certificate expiration notification
 created in the dashboard first, so `imports_alerting.tf` adopts it by id instead of adding a
 second policy for the same event.
 
+### Port 80 from inside the house
+
+WAN port 80 is closed and nothing forwards it. Probing the public address on port 80 from a LAN
+host still returns `HTTP/1.1 200` with TP-Link headers, because hairpin NAT lands on the router
+own web server rather than on nothing. The authoritative test is external: `check-host.net` and a
+phone on mobile data both time out.
+
 ### Rollback
 
 Set `traefik_aop_enforced: false` and deploy. That switches the `default` option from
