@@ -3,8 +3,9 @@
 # returning 525, because the origin requires a client certificate that Cloudflare can no
 # longer present.
 #
-# The alert type covers custom uploaded zone-level certificates; Cloudflare sends its
-# notices ahead of the expiry date, so the renewal run has time to happen.
+# The policy predates this file: it was created in the dashboard under the name "Default
+# notification". Declaring it adopts it rather than adding a second one, which would
+# email the same address twice for the same event.
 
 resource "cloudflare_notification_policy" "aop_certificate_expiry" {
   account_id = var.cloudflare_account_id
