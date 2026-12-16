@@ -274,10 +274,12 @@ labels:
   - "traefik.http.routers.myservice.middlewares=security-headers@file,rate-limit@file"
 ```
 
-### LAN-Only Services
+### Admin Port
 
-The Traefik dashboard is not publicly routed. It is accessible only via LAN:
-- Traefik dashboard: `http://traefik.lan:8080` (`192.168.60.142:8080`)
+The Traefik API and dashboard are not served: `api.insecure` is off and no router
+points at `api@internal`. Port 8080 is published on loopback only and answers just
+`/ping`, so the deploy probe can check liveness:
+- Health probe: `http://127.0.0.1:8080/ping` (on the Traefik host)
 
 The `.lan` domain is configured as an AdGuard DNS rewrite in `roles/adguard/defaults/main.yml`.
 
@@ -391,9 +393,12 @@ services:
    docker inspect <container_name> | grep -A 20 Labels
    ```
 
-3. **Check Traefik dashboard:**
-   - Access: `http://<traefik-host>:8080`
-   - Look for your service in HTTP > Routers
+3. **Check Traefik liveness:**
+   ```bash
+   curl http://127.0.0.1:8080/ping
+   ```
+   The API and dashboard are disabled, so inspect the routing errors in the
+   access log (`/var/log/traefik/access.log`) instead.
 
 4. **View Traefik logs:**
    ```bash

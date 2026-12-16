@@ -24,7 +24,10 @@ services:
       - "{{ traefik_lan_port }}:{{ traefik_lan_port }}/udp"
 {% endif %}
 {% if traefik_dashboard_enabled %}
-      - "{{ traefik_dashboard_port }}:8080"
+      # Loopback only: the /ping probe and any future admin API stay off the
+      # network. Publishing on 0.0.0.0 handed the unauthenticated API to every
+      # VLAN, including the middleware secrets.
+      - "127.0.0.1:{{ traefik_dashboard_port }}:8080"
 {% endif %}
 {% if traefik_metrics_enabled %}
       - "{{ traefik_metrics_port }}:8082"  # Prometheus metrics
@@ -51,8 +54,8 @@ services:
       - {{ traefik_base_dir }}/traefik.env
     environment:
       - TZ={{ timezone | default('UTC') }}
-    # Dashboard: LAN-only via http://{{ ansible_host | default('localhost') }}:{{ traefik_dashboard_port }}
-    # Removed from public exposure - no Docker labels for public routing
+    # Health probe: loopback-only at http://127.0.0.1:{{ traefik_dashboard_port }}/ping
+    # The API and dashboard are not routed; no Docker labels for public routing
 
 networks:
   {{ traefik_docker_network }}:
