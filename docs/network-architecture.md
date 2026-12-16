@@ -372,7 +372,7 @@ Pre-migration record: until 2026-09-14 the network ran on a flat `192.168.1.0/24
 - ✅ CrowdSec community blocklists (Firehol Greensnow, web attacks, Tor exit nodes)
 - ✅ traefik-warp plugin (extracts real client IP from Cloudflare proxy headers)
 - ✅ Rate limiting on all public routes except Home Assistant (100 req/min, 50 burst; HA login-flow POSTs: 10 req/min, burst 30, keyed on the verified X-Real-Ip)
-- ✅ Traefik admin API disabled; port 8080 bound to loopback for the /ping probe only
+- ✅ Traefik admin API disabled; port 8080 serves only the /ping probe
 - ✅ MFA (TOTP) on Home Assistant admin account
 
 ### Planned

@@ -101,14 +101,14 @@ networks:
 
 ## Access Points
 
-- Admin port: `127.0.0.1:8080` on the host only, `/ping` only (the API and browser dashboard are disabled)
+- Admin port: `8080` on the host address, `/ping` only (the API and browser dashboard are disabled)
 - HTTP: `http://<host>:80`
 - HTTPS: `https://<host>:443`
-- Health check: `http://127.0.0.1:8080/ping` (on the host)
+- Health check: `http://<host>:8080/ping`
 
 ## Security Notes
 
-- The admin port is published on loopback only and `api.insecure` is off
+- `api.insecure` is off, so the admin port serves only `/ping`
 - Docker socket is mounted read-only
 - ACME storage has 600 permissions
 - Security headers middleware is pre-configured
