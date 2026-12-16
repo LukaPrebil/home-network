@@ -114,7 +114,7 @@
       ansible.builtin.debug:
         msg: "{{ zfs_list.stdout_lines }}"
 
-- name: Configure NFS Shares
+- name: Configure NFS and SMB shares
   hosts: tn-storage
   tasks:
     - name: Query NFS service enable/running state
@@ -148,12 +148,16 @@
       ansible.builtin.shell:
         cmd: |
           set -o pipefail
-          midclt call sharing.nfs.query | jq -r '.[].path'
+          midclt call sharing.nfs.query
         executable: /bin/bash
-      register: existing_nfs_shares
+      register: existing_nfs_query
       changed_when: false
 
-    - name: Create NFS shares
+    - name: Parse existing NFS shares
+      ansible.builtin.set_fact:
+        existing_nfs_shares: "{{ existing_nfs_query.stdout | from_json }}"
+
+    - name: Create missing NFS shares
       ansible.builtin.shell:
         cmd: |
           midclt call sharing.nfs.create '{
@@ -167,13 +171,68 @@
             "mapall_group": {{ item.mapall_group | default(none) | to_json }}
           }'
       loop: "{{ nfs_shares }}"
-      when: item.path not in existing_nfs_shares.stdout_lines
+      when: item.path not in (existing_nfs_shares | map(attribute='path') | list)
       register: nfs_shares_created
       changed_when: nfs_shares_created.rc | default(0) == 0
 
-    - name: Display NFS configuration status
+    - name: Update NFS shares whose settings differ from the declaration
+      # create is not enough once the share exists: reconcile networks, ro and
+      # map settings so a host_vars edit actually reaches TrueNAS.
+      vars:
+        live_share: "{{ existing_nfs_shares | selectattr('path', 'equalto', item.path) | first | default({}) }}"
+      ansible.builtin.shell:
+        cmd: |
+          midclt call sharing.nfs.update {{ live_share.id }} '{
+            "comment": "{{ item.comment | default(item.name) }}",
+            "networks": {{ item.allowed_networks | sort | to_json }},
+            "ro": {{ item.ro | default(false) | to_json }},
+            "maproot_user": {{ item.maproot_user | default(none) | to_json }},
+            "maproot_group": {{ item.maproot_group | default(none) | to_json }},
+            "mapall_user": {{ item.mapall_user | default(none) | to_json }},
+            "mapall_group": {{ item.mapall_group | default(none) | to_json }}
+          }'
+        executable: /bin/bash
+      loop: "{{ nfs_shares }}"
+      when:
+        - live_share.id is defined
+        - (live_share.comment | default('')) != (item.comment | default(item.name))
+          or (live_share.networks | default([]) | sort) != (item.allowed_networks | sort)
+          or (live_share.ro | default(false)) != (item.ro | default(false))
+          or (live_share.maproot_user | default(none)) != (item.maproot_user | default(none))
+          or (live_share.maproot_group | default(none)) != (item.maproot_group | default(none))
+          or (live_share.mapall_user | default(none)) != (item.mapall_user | default(none))
+          or (live_share.mapall_group | default(none)) != (item.mapall_group | default(none))
+      register: nfs_shares_updated
+      changed_when: nfs_shares_updated.rc | default(0) == 0
+
+    - name: Get existing SMB shares
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          midclt call sharing.smb.query
+        executable: /bin/bash
+      register: existing_smb_query
+      changed_when: false
+
+    - name: Remove SMB shares that are not declared
+      ansible.builtin.shell:
+        cmd: |
+          midclt call sharing.smb.delete {{ item.id }}
+        executable: /bin/bash
+      loop: "{{ existing_smb_query.stdout | from_json }}"
+      loop_control:
+        label: "{{ item.path }}"
+      when: item.path not in (smb_shares | default([]) | map(attribute='path') | list)
+      register: smb_shares_removed
+      changed_when: smb_shares_removed.rc | default(0) == 0
+
+    - name: Display share configuration status
       ansible.builtin.debug:
-        msg: "NFS service enabled and {{ nfs_shares_created.results | selectattr('changed', 'equalto', true) | list | length }} shares created"
+        msg: >-
+          NFS service enabled;
+          {{ nfs_shares_created.results | selectattr('changed', 'equalto', true) | list | length }} NFS created,
+          {{ nfs_shares_updated.results | selectattr('changed', 'equalto', true) | list | length }} NFS updated,
+          {{ smb_shares_removed.results | selectattr('changed', 'equalto', true) | list | length }} SMB removed
 
 - name: Configure iSCSI targets for block storage
   hosts: tn-storage
