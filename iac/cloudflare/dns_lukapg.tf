@@ -1,19 +1,18 @@
 # lukapg.dev DNS
 #
-# Fourteen records that the estate actually serves, declared as they are today.
+# Twelve records that the estate actually serves, declared as they are today.
 # Everything public points at one address: Cloudflare proxies it and Traefik on
 # the containers VM decides where each hostname goes, so the DNS layer here is
 # deliberately dumb - one A record per hostname and no per-service cleverness.
 #
-# Two records deserve a note because they look wrong and are not:
+# There is deliberately no wildcard record. Unknown names return NXDOMAIN, so
+# the internal admin names (n5p, tn, omada, adguard) do not resolve publicly;
+# they answer only through the AdGuard split-DNS rewrites on the LAN. A new
+# public hostname needs an entry in lukapg_a_records.
 #
-#   *.lukapg.dev -> pixie.porkbun.com   the parking wildcard that also answers
-#                                       every admin name on the LAN. Traefik's
-#                                       lan-only middleware gates those, not DNS.
-#   pds.lukapg.dev -> lukapg.dev        a proxied CNAME to its own apex, which
-#                                       is why `orange_to_orange` matters in
-#                                       settings.tf: turning O2O on would change
-#                                       how that hop resolves.
+# pds.lukapg.dev -> lukapg.dev is a proxied CNAME to its own apex, which is why
+# `orange_to_orange` matters in settings.tf: turning O2O on would change how
+# that hop resolves.
 
 locals {
   # One address for every public hostname. It comes from
@@ -40,24 +39,6 @@ resource "cloudflare_dns_record" "lukapg_a" {
   name    = each.value
   type    = "A"
   content = var.lukapg_public_ipv4
-  proxied = true
-  ttl     = 1
-}
-
-resource "cloudflare_dns_record" "lukapg_parking_wildcard" {
-  zone_id = cloudflare_zone.lukapg.id
-  name    = "*.lukapg.dev"
-  type    = "CNAME"
-  content = "pixie.porkbun.com"
-  proxied = true
-  ttl     = 1
-}
-
-resource "cloudflare_dns_record" "lukapg_parking_www" {
-  zone_id = cloudflare_zone.lukapg.id
-  name    = "www.lukapg.dev"
-  type    = "CNAME"
-  content = "pixie.porkbun.com"
   proxied = true
   ttl     = 1
 }
