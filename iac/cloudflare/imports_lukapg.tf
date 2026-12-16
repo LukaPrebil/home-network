@@ -53,16 +53,6 @@ import {
 }
 
 import {
-  to = cloudflare_dns_record.lukapg_parking_wildcard
-  id = "e392a344536e78c92935b787d58c8ad2/28d5b491566d0d965e8f9c23fcb6dfca"
-}
-
-import {
-  to = cloudflare_dns_record.lukapg_parking_www
-  id = "e392a344536e78c92935b787d58c8ad2/be104e8f0cbdd9e40748b212a923d48c"
-}
-
-import {
   to = cloudflare_dns_record.lukapg_pds
   id = "e392a344536e78c92935b787d58c8ad2/4405bff525cb864b14f68a2d9adcb684"
 }

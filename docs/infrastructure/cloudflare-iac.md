@@ -15,7 +15,7 @@ provider is `cloudflare/cloudflare` `~> 5.28` (5.28.1), pinned in
 | --- | --- |
 | `zones.tf` | both zones, their DNSSEC (`status = active`), `prevent_destroy` on all four |
 | `dns_tnz.tf` | the 7 `tnz.social` records, including the three mail records and the redirect sinkhole |
-| `dns_lukapg.tf` | 14 `lukapg.dev` records: nine A records from one `for_each`, the parking wildcard, `www`, `pds`, `_atproto`, `_dmarc` |
+| `dns_lukapg.tf` | 12 `lukapg.dev` records: nine A records from one `for_each`, `pds`, `_atproto`, `_dmarc` |
 | `access.tf` | the `ovis` application and the shared allow policy |
 | `app_launcher.tf` | the Cloudflare-created App Launcher and its attachment to the same policy |
 | `identity.tf` | the Zero Trust organization (`prevent_destroy`) and the one-time-PIN identity provider |

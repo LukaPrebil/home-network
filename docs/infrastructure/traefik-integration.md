@@ -286,7 +286,7 @@ for the deploy probe and on the host address for Uptime Kuma's keyword monitor:
 
 The `.lan` domain is configured as AdGuard DNS rewrites in `roles/adguard/defaults/main.yml`.
 
-Internal admin UIs (Proxmox, TrueNAS, Omada Controller, AdGuard Home) are reachable at `*.lukapg.dev` URLs that resolve to the estate **only on the LAN**. Public DNS answers these names rather than staying silent: `lukapg.dev` carries a proxied wildcard CNAME to the Porkbun parking host (`*.lukapg.dev -> pixie.porkbun.com`, declared in `iac/cloudflare/dns_lukapg.tf`), so a public resolver answers every name with Cloudflare addresses. What a public client actually gets is Cloudflare's `error code: 526` - the parking origin cannot complete a strict-mode handshake for a name it has no certificate for - so the request never reaches the estate and Traefik is never dialled. Traefik enforces a `lan-only` `ipAllowList` middleware as a defence-in-depth backstop for the day a real public record is added. (Off-LAN access over the tailnet is deployed: `rpi4` advertises `192.168.30.0/24`
+Internal admin UIs (Proxmox, TrueNAS, Omada Controller, AdGuard Home) are reachable at `*.lukapg.dev` URLs that resolve to the estate **only on the LAN**. The zone has no wildcard DNS record, so public DNS returns NXDOMAIN for these names; they resolve only through the AdGuard split-DNS rewrites. Traefik enforces a `lan-only` `ipAllowList` middleware on those routers as a defence-in-depth backstop for the day a real public record is added. (Off-LAN access over the tailnet is deployed: `rpi4` advertises `192.168.30.0/24`
 plus `192.168.60.142/32` through the Tailscale subnet router in
 `roles/tailscale`, with the routes approved in the admin console. It depends on
 the tailnet policy file, so it depends on the ACL and not on this middleware.)
@@ -294,7 +294,7 @@ the tailnet policy file, so it depends on the ACL and not on this middleware.)
 Pattern:
 
 1. **AdGuard split-DNS rewrite** (in `roles/adguard/defaults/main.yml`) points the name at Traefik's LAN IP (`192.168.60.142`).
-2. **No Cloudflare A record** for the name. The proxied wildcard CNAME answers it publicly with Cloudflare addresses, and the edge fails the handshake (526) instead of reaching the estate - which is why a public `dig` for an admin name answers instead of staying silent.
+2. **No Cloudflare A record** for the name, so public DNS returns NXDOMAIN.
 3. **Traefik router** in `dynamic.yml.j2` attaches the `lan-only` middleware (alongside `crowdsec`, `proxy-headers`, `security-headers`).
 4. **Self-signed HTTPS upstreams** (Proxmox, TrueNAS, Omada) reference per-router `serversTransport` blocks with `insecureSkipVerify: true`. AdGuard speaks plain HTTP and needs no transport block.
 
