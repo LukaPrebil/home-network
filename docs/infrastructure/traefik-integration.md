@@ -274,14 +274,17 @@ labels:
   - "traefik.http.routers.myservice.middlewares=security-headers@file,rate-limit@file"
 ```
 
-### LAN-Only Services
+### Admin Port
 
-The Traefik dashboard is not publicly routed. It is accessible only via LAN:
-- Traefik dashboard: `http://traefik.lan:8080` (`192.168.60.142:8080`)
-
-The `.lan` domain is configured as an AdGuard DNS rewrite in `roles/adguard/defaults/main.yml`.
+The Traefik API and dashboard are not served: `api.insecure` is off and no router
+points at `api@internal`. Port 8080 answers only `/ping`, published on loopback
+for the deploy probe and on the host address for Uptime Kuma's keyword monitor:
+- Health probe: `http://127.0.0.1:8080/ping` (on the Traefik host)
+- Uptime Kuma: `http://192.168.60.142:8080/ping` (expects `OK`)
 
 ### Internal-Only Routes (HTTPS via Traefik, no public DNS)
+
+The `.lan` domain is configured as AdGuard DNS rewrites in `roles/adguard/defaults/main.yml`.
 
 Internal admin UIs (Proxmox, TrueNAS, Omada Controller, AdGuard Home) are reachable at `*.lukapg.dev` URLs that resolve to the estate **only on the LAN**. Public DNS answers these names rather than staying silent: `lukapg.dev` carries a proxied wildcard CNAME to the Porkbun parking host (`*.lukapg.dev -> pixie.porkbun.com`, declared in `iac/cloudflare/dns_lukapg.tf`), so a public resolver answers every name with Cloudflare addresses. What a public client actually gets is Cloudflare's `error code: 526` - the parking origin cannot complete a strict-mode handshake for a name it has no certificate for - so the request never reaches the estate and Traefik is never dialled. Traefik enforces a `lan-only` `ipAllowList` middleware as a defence-in-depth backstop for the day a real public record is added. (Off-LAN access over the tailnet is deployed: `rpi4` advertises `192.168.30.0/24`
 plus `192.168.60.142/32` through the Tailscale subnet router in
@@ -391,9 +394,12 @@ services:
    docker inspect <container_name> | grep -A 20 Labels
    ```
 
-3. **Check Traefik dashboard:**
-   - Access: `http://<traefik-host>:8080`
-   - Look for your service in HTTP > Routers
+3. **Check Traefik liveness:**
+   ```bash
+   curl http://127.0.0.1:8080/ping
+   ```
+   The API and dashboard are disabled, so inspect the routing errors in the
+   access log (`/var/log/traefik/access.log`) instead.
 
 4. **View Traefik logs:**
    ```bash

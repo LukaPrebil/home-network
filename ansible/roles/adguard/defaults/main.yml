@@ -149,8 +149,6 @@ adguard_dns_rewrites:
     answer: "{{ hostvars['immich']['ansible_host'] }}"
   - domain: "photos.lan"
     answer: "{{ hostvars['immich']['ansible_host'] }}"
-  - domain: "traefik.lan"
-    answer: "{{ hostvars['traefik']['ansible_host'] }}"
   - domain: "omada.lan"
     answer: "{{ hostvars['omada']['ansible_host'] }}"
 

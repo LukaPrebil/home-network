@@ -101,15 +101,14 @@ networks:
 
 ## Access Points
 
-- Dashboard: `http://<host>:8080`
+- Admin port: `8080` on the host address, `/ping` only (the API and browser dashboard are disabled)
 - HTTP: `http://<host>:80`
 - HTTPS: `https://<host>:443`
 - Health check: `http://<host>:8080/ping`
 
 ## Security Notes
 
-- The dashboard is exposed on port 8080 by default
-- For production, set `traefik_dashboard_insecure: false` and use authentication
+- `api.insecure` is off, so the admin port serves only `/ping`
 - Docker socket is mounted read-only
 - ACME storage has 600 permissions
 - Security headers middleware is pre-configured
@@ -139,10 +138,7 @@ docker compose -f /opt/traefik/docker-compose.yml logs -f
 ### Test configuration
 ```bash
 # Check if Traefik is running
-curl http://localhost:8080/ping
-
-# View dashboard
-curl http://localhost:8080/api/http/routers
+curl http://127.0.0.1:8080/ping
 ```
 
 ### Common issues

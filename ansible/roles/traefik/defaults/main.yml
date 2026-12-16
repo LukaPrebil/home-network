@@ -24,8 +24,12 @@ traefik_dashboard_port: 8080
 traefik_metrics_port: 8082  # Prometheus metrics endpoint
 
 # Dashboard configuration
+# The API and dashboard are not served: `api.insecure` is off and nothing routes
+# api@internal. The port answers only /ping, published on loopback for the
+# deploy probe and on the host address for Uptime Kuma's keyword monitor.
+# The `traefik` entrypoint stays defined because ping.entryPoint names it.
 traefik_dashboard_enabled: true
-traefik_dashboard_insecure: true  # Safe for homelab on private network
+traefik_dashboard_insecure: false
 
 # ACME/Let's Encrypt configuration
 traefik_acme_enabled: false  # Enable in host_vars when ready for production

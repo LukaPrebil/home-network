@@ -44,6 +44,6 @@
   ansible.builtin.debug:
     msg:
       - "Traefik is now running!"
-      - "Dashboard: http://{{ ansible_host }}:{{ traefik_dashboard_port }}"
+      - "Health probe: http://127.0.0.1:{{ traefik_dashboard_port }}/ping (loopback only)"
       - "HTTP endpoint: http://{{ ansible_host }}:{{ traefik_http_port }}"
       - "HTTPS endpoint: https://{{ ansible_host }}:{{ traefik_https_port }}"
