@@ -72,9 +72,9 @@ zfs_datasets:
 # Fields mirror the TrueNAS Scale sharing.nfs API (ro, maproot_*, mapall_*).
 # Classic exports options (sync/async, no_subtree_check, ...) are NOT
 # representable per-share in that API - the middleware renders /etc/exports
-# itself - so they cannot be declared here. Values below were captured from
-# the live system via sharing.nfs.query on 2026-06-10; export behavior
-# changes are deferred to the VLAN migration.
+# itself - so they cannot be declared here.
+# configure-truenas.yml reconciles existing shares to this list (create when
+# missing, update when networks/ro/map settings differ).
 nfs_shares:
   - path: "/mnt/{{ zfs_pool_name }}/proxmox-vms"
     name: proxmox-vms
@@ -134,14 +134,14 @@ nfs_shares:
 
   # Backing dataset was created manually and is not in zfs_datasets; on a
   # fresh rebuild create tank/external-data before running the NFS play.
+  # Archive only: imported once, never written again. NFS export is read-only
+  # and the temporary SMB share is removed.
   - path: "/mnt/{{ zfs_pool_name }}/external-data"
     name: external-data
     comment: "Old photos and documents"
     allowed_networks:
       - 192.168.30.0/24
-    ro: false
-    mapall_user: root
-    mapall_group: root
+    ro: true
 
   # Separate pool for Plex and arr stack application configs
   - path: "/mnt/plex-apps"
@@ -160,6 +160,11 @@ nfs_shares:
     ro: false
     maproot_user: root
     maproot_group: root
+
+# SMB shares are owned by configure-truenas.yml the same way. None are
+# declared: external-data's SMB share existed only to import from a disk and
+# is removed. Any SMB share not listed here is deleted on converge.
+smb_shares: []
 
 # iSCSI Configuration
 # Used for services that require POSIX file locking (e.g., SQLite)
