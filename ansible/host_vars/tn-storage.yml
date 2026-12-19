@@ -134,14 +134,16 @@ nfs_shares:
 
   # Backing dataset was created manually and is not in zfs_datasets; on a
   # fresh rebuild create tank/external-data before running the NFS play.
+  # Read-only and root-squashed per the 2026-12-10 NFS root-mapping review:
+  # nothing writes this share. Keep the dataset root directory 0755 (contents
+  # stay 0770) so the Proxmox host, squashed to nobody, can open the bind-mount
+  # source during container start.
   - path: "/mnt/{{ zfs_pool_name }}/external-data"
     name: external-data
     comment: "Old photos and documents"
     allowed_networks:
       - 192.168.30.0/24
-    ro: false
-    mapall_user: root
-    mapall_group: root
+    ro: true
 
   # Separate pool for Plex and arr stack application configs
   - path: "/mnt/plex-apps"
