@@ -2,11 +2,12 @@
 # Immich role default variables
 
 # Immich version
-immich_version: "v3.4.3"
+immich_version: "v4.0.0"
 
 # Immich directories
 immich_base_dir: "/opt/immich"
 immich_upload_dir: "/mnt/immich-photos"  # NFS mount point for photo library
+immich_cache_dir: "{{ immich_base_dir }}/cache"  # server /cache on local rootfs
 
 # NFS configuration for photo storage
 immich_nfs_server: "{{ truenas_nfs_server }}"
@@ -25,7 +26,7 @@ immich_compose_file: "{{ immich_base_dir }}/docker-compose.yml"
 immich_env_file: "{{ immich_base_dir }}/.env"
 
 # Database configuration
-immich_postgres_image: "ghcr.io/immich-app/postgres:18-vectorchord0.5.3-pgvector0.8.1"
+immich_postgres_image: "ghcr.io/immich-app/postgres:19-vectorchord1.5.0"
 immich_db_name: "immich"
 immich_db_user: "immich"
 immich_db_hostname: "immich_postgres"

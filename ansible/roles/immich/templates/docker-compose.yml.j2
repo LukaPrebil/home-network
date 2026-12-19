@@ -16,6 +16,7 @@ services:
 {% endif %}
     volumes:
       - ${UPLOAD_LOCATION}:/data
+      - {{ immich_cache_dir }}:/cache
       - /etc/localtime:/etc/localtime:ro
 {% for path in immich_external_libraries | default([]) %}
       - {{ path }}:{{ path }}:ro

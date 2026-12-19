@@ -292,7 +292,7 @@ upgrade window.
 
 ## PostgreSQL Major Version Upgrades (Docker)
 
-Major PostgreSQL upgrades (e.g., 14→18) require a full dump and restore - the data files are not compatible across major versions.
+Major PostgreSQL upgrades (e.g., 14→18) require a full dump and restore - the data files are not compatible across major versions. Since Immich v4, the upstream image also ships a `-upgrade` variant that copies the cluster in place: stop the stack, switch the database image to the matching `-upgrade` tag, start `database` alone and wait for the upgrade log, start the rest, then pin the same tag without `-upgrade` and converge. The old cluster stays in `database/<old-major>/docker.bak` until deleted. The dump and restore steps below remain the path for pre-v4 images or a clean rebuild.
 
 ### Procedure
 
