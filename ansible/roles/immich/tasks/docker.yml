@@ -15,6 +15,7 @@
   loop:
     - postgres
     - model-cache
+    - cache
 
 - name: Deploy Immich .env file
   ansible.builtin.template:

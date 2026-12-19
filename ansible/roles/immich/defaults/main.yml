@@ -2,11 +2,12 @@
 # Immich role default variables
 
 # Immich version
-immich_version: "v3.4.3"
+immich_version: "v4.0.0"
 
 # Immich directories
 immich_base_dir: "/opt/immich"
 immich_upload_dir: "/mnt/immich-photos"  # NFS mount point for photo library
+immich_cache_dir: "{{ immich_base_dir }}/cache"  # server /cache on local rootfs
 
 # NFS configuration for photo storage
 immich_nfs_server: "{{ truenas_nfs_server }}"
