@@ -265,15 +265,14 @@
       when: need_immich_photos_mount | default(false)
       tags: nfs-host-mounts
 
-    # 0770 rather than the 0755 used by the mount points above, because this path
-    # is normally an active NFS mount and the external-data dataset root is 0770.
-    # Declaring 0755 here would chmod the TrueNAS dataset instead of a local
-    # directory. Once mounted the local mode is covered by the mount anyway.
+    # 0755 to match the external-data dataset root. PVE's pre-start hook opens
+    # this bind-mount source as host root, which the read-only export squashes
+    # to nobody, so both paths need world read and execute.
     - name: Ensure NFS mount point exists on Proxmox host for external data
       ansible.builtin.file:
         path: /mnt/pve/truenas-external-data
         state: directory
-        mode: '0770'
+        mode: '0755'
       become: true
       when: need_external_data_mount | default(false)
       tags: nfs-host-mounts
