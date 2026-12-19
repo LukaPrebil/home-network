@@ -2,7 +2,7 @@
 # Immich role default variables
 
 # Immich version
-immich_version: "v3.4.2"
+immich_version: "v3.4.3"
 
 # Immich directories
 immich_base_dir: "/opt/immich"
