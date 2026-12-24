@@ -7,9 +7,11 @@
       - primary_interface | default('') | length > 0
       - "'REPLACE' not in (primary_interface | default(''))"
       - proxmox_vmbr0_address | default('') | length > 0
+      - proxmox_resolv_nameservers | default([]) | length > 0
     fail_msg: >-
-      Set primary_interface (from `ip -br link`) and proxmox_vmbr0_address in
-      host_vars/{{ inventory_hostname }}.yml before converging the proxmox role.
+      Set primary_interface (from `ip -br link`), proxmox_vmbr0_address and
+      proxmox_resolv_nameservers in host_vars/{{ inventory_hostname }}.yml
+      before converging the proxmox role.
 
 - name: Ensure /etc/network/interfaces.d directory exists
   ansible.builtin.file:
@@ -61,44 +63,24 @@
     create: false
   notify: Restart networking
 
-- name: Ensure systemd drop-in directories for USB-C uplink wait
-  ansible.builtin.file:
-    path: "/etc/systemd/system/{{ item }}.d"
-    state: directory
-    mode: '0755'
-  loop:
-    - ifupdown2-pre.service
-    - networking.service
-  when: proxmox_usbc_netwait | default(false) | bool
-
-- name: Deploy wait-for-uplink script for early boot networking
-  ansible.builtin.template:
-    src: proxmox-wait-primary-interface.sh.j2
-    dest: /usr/local/sbin/proxmox-wait-primary-interface.sh
+- name: Deploy Europa USB-C network setup hook
+  ansible.builtin.copy:
+    src: "{{ role_path }}/../../../scripts/europa-first-boot-hook.sh"
+    dest: /usr/local/sbin/europa-first-boot-hook.sh
     owner: root
     group: root
     mode: '0755'
   when: proxmox_usbc_netwait | default(false) | bool
 
-- name: Deploy systemd drop-ins that wait for the uplink NIC before networking
-  ansible.builtin.template:
-    src: proxmox-t2-usbc-netwait.conf.j2
-    dest: "/etc/systemd/system/{{ item }}.d/10-wait-primary-interface.conf"
-    owner: root
-    group: root
-    mode: '0644'
-  loop:
-    - ifupdown2-pre.service
-    - networking.service
-  register: proxmox_usbc_netwait_dropins
+- name: Configure USB-C uplink wait and retry service
+  ansible.builtin.command:
+    argv:
+      - /usr/local/sbin/europa-first-boot-hook.sh
+      - --interface
+      - "{{ primary_interface }}"
+  register: proxmox_usbc_netwait_run
+  changed_when: "'updated' in proxmox_usbc_netwait_run.stdout"
   when: proxmox_usbc_netwait | default(false) | bool
-
-- name: Reload systemd after USB-C wait drop-ins changed  # noqa: no-handler
-  ansible.builtin.systemd:
-    daemon_reload: true
-  when:
-    - proxmox_usbc_netwait | default(false) | bool
-    - proxmox_usbc_netwait_dropins is changed
 
 - name: Display network reconfiguration notice
   ansible.builtin.debug:

@@ -13,6 +13,14 @@ primary_interface: enxREPLACE_ME
 # one before the live install.
 proxmox_vmbr0_address: 192.168.30.151/24
 
+# Resolver order on Europa: primary AdGuard on Titan, secondary on phobos, then
+# public fallbacks. (Titan itself points at .110 first because .145 runs on it.)
+proxmox_resolv_nameservers:
+  - 192.168.30.145
+  - 192.168.30.110
+  - 1.1.1.1
+  - 1.0.0.1
+
 # MacBookPro16,1 has no verified WoL path and hosts none of the VMs flagged
 # snapshot_weekly; keep both hardware-specific tasks off on this node.
 proxmox_wol_enabled: false
@@ -20,4 +28,5 @@ proxmox_snapshot_cron_enabled: false
 
 # Make early boot networking wait for the USB-C Ethernet adapter before
 # configuring vmbr0 (two Proxmox installs on this model failed without it).
+# The PVE first-boot hook seeds the same files before the first network start.
 proxmox_usbc_netwait: true

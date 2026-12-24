@@ -1,5 +1,5 @@
 ---
-# Bind-mount lxcfs's per-cgroup loadavg over /proc/loadavg in each LXC on n5p.
+# Bind-mount lxcfs's per-cgroup loadavg over /proc/loadavg in each LXC on the node.
 # Without this, /proc/loadavg in an unprivileged LXC returns the host's loadavg
 # (kernel global, not namespaced) - which causes node_exporter to report host
 # load as container load and trips the "High System Load" alert whenever the
@@ -12,10 +12,12 @@
 - name: Default lxc_loadavg target list to LXCs assigned to this node
   ansible.builtin.set_fact:
     proxmox_lxc_loadavg_targets_declared: >-
-      {{ (proxmox_lxc_loadavg_targets | default(lxc_containers))
-         | selectattr('node', 'defined')
-         | selectattr('node', 'equalto', inventory_hostname)
-         | list }}
+      {{ ((proxmox_lxc_loadavg_targets | default(lxc_containers))
+          | rejectattr('node', 'defined') | list)
+         + ((proxmox_lxc_loadavg_targets | default(lxc_containers))
+          | selectattr('node', 'defined')
+          | selectattr('node', 'equalto', inventory_hostname)
+          | list) }}
 
 - name: Find LXC configs present on this node
   ansible.builtin.find:
@@ -114,7 +116,7 @@
     (proxmox_lxcfs_dropin.changed | default(false))
     or (proxmox_lxcfs_dropin_removed.changed | default(false))
 
-- name: Pre-flight - confirm AdGuard secondary on rpi4 is answering DNS
+- name: Pre-flight - confirm AdGuard secondary on phobos is answering DNS
   ansible.builtin.command:
     argv:
       - dig

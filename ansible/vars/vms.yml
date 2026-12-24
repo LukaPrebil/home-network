@@ -24,7 +24,7 @@ vms_to_create:
     # vm-111-disk-0.raw on truenas-vms, so it answers "snapshot feature is not
     # available". The flag goes live only after a rebuild onto qcow2; until then
     # the ZFS snapshot of tank/proxmox-vms is this VM's restore point.
-    snapshot_weekly: true  # Picked up by the n5p weekly snapshot cron (see note above)
+    snapshot_weekly: true  # Picked up by the titan weekly snapshot cron (see note above)
     description: "Docker Host VM - runs containerized services"
     # The Thread radio OTBR drives, matched by vendor:product rather than by
     # port path so it survives being replugged into a different socket. Passed
@@ -55,9 +55,9 @@ vms_to_create:
     # secondary already gives two-server redundancy; if both are down DNS
     # legitimately fails.
     dns_servers:
-      - 192.168.30.145  # AdGuard Home (primary, LXC on n5p)
-      - 192.168.30.110  # AdGuard Home (secondary, native on rpi4)
-    snapshot_weekly: true  # Picked up by the n5p weekly snapshot cron
+      - 192.168.30.145  # AdGuard Home (primary, LXC on titan)
+      - 192.168.30.110  # AdGuard Home (secondary, native on phobos)
+    snapshot_weekly: true  # Picked up by the titan weekly snapshot cron
     description: "Development VM - Ubuntu 26.04, web-dev environment, Tailscale"
 
   # Example VM definitions (uncomment and customize as needed)
