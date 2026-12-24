@@ -609,7 +609,7 @@
       changed_when: truenas_kernel_extra_apply.rc == 0
 
 - name: Add TrueNAS storage to Proxmox
-  hosts: n5p
+  hosts: titan
   become: true
   tasks:
     - name: Check existing Proxmox storage

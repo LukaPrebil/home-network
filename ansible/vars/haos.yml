@@ -5,7 +5,7 @@
 haos_vm:
   vmid: 102
   name: "haos"
-  node: "n5p"
+  node: "titan"
 
   # Home Assistant OS version
   version: "17.1"

@@ -1,5 +1,5 @@
 ---
-# Host-specific variables for n5p (Minisforum N5 Pro)
+# Host-specific variables for titan (Minisforum N5 Pro)
 
 # Physical uplink the Proxmox bridge attaches to (roles/proxmox/tasks/network.yml).
 primary_interface: enp197s0

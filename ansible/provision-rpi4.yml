@@ -25,10 +25,10 @@
     - name: Pin host key for rpi4
       ansible.builtin.include_tasks: refresh-pinned-host-key.yml
       vars:
-        pinned_host: rpi4
+        pinned_host: phobos
 
 - name: Provision Raspberry Pi 4 platform
-  hosts: rpi4
+  hosts: phobos
   become: true
   gather_facts: true
 
@@ -57,21 +57,21 @@
           - "=============================================="
 
 - name: Apply common role
-  hosts: rpi4
+  hosts: phobos
   become: true
   gather_facts: true
   roles:
     - common
 
 - name: Install Docker
-  hosts: rpi4
+  hosts: phobos
   become: true
   gather_facts: true
   roles:
     - docker
 
 - name: Prepare service directories
-  hosts: rpi4
+  hosts: phobos
   become: true
   gather_facts: true
 
@@ -106,7 +106,7 @@
           - ""
           - "Next Steps:"
           - "1. Deploy Matter Server:"
-          - "   ansible-playbook site.yml --tags matter-server --limit rpi4"
+          - "   ansible-playbook site.yml --tags matter-server --limit phobos"
           - ""
           - "2. Verify Docker:"
           - "   ssh {{ ansible_user }}@{{ ansible_host }} docker ps"

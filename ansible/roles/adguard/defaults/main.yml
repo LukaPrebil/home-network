@@ -127,8 +127,8 @@ adguard_dns_rewrites:
   # literal - the router (ER605) is not an inventory-managed host; this is its
   # Management-VLAN address, reachable per the ACL matrix in
   # docs/network-architecture.md section 7.
-  - domain: "n5p.lan"
-    answer: "{{ hostvars['n5p']['ansible_host'] }}"
+  - domain: "titan.lan"
+    answer: "{{ hostvars['titan']['ansible_host'] }}"
   - domain: "gateway.lan"
     answer: "192.168.10.1"
 
@@ -158,15 +158,15 @@ adguard_dns_rewrites:
   - domain: "adguard-primary.lan"
     answer: "{{ hostvars['adguard']['ansible_host'] }}"
   - domain: "adguard-secondary.lan"
-    answer: "{{ hostvars['rpi4']['ansible_host'] }}"
+    answer: "{{ hostvars['phobos']['ansible_host'] }}"
   - domain: "dns1.lan"
     answer: "{{ hostvars['adguard']['ansible_host'] }}"
   - domain: "dns2.lan"
-    answer: "{{ hostvars['rpi4']['ansible_host'] }}"
+    answer: "{{ hostvars['phobos']['ansible_host'] }}"
 
   # Raspberry Pis
-  - domain: "rpi4.lan"
-    answer: "{{ hostvars['rpi4']['ansible_host'] }}"
+  - domain: "phobos.lan"
+    answer: "{{ hostvars['phobos']['ansible_host'] }}"
 
   # Public domain local overrides (split-DNS for internal access).
   # All *.lukapg.dev names answer with Traefik's DMZ IP (192.168.60.142):
@@ -205,7 +205,7 @@ adguard_dns_rewrites:
   # these rewrites are the only resolution path and the lan-only middleware
   # at Traefik is the second boundary. See
   # ansible/roles/traefik/templates/dynamic.yml.j2 for the matching routers.
-  - domain: "n5p.lukapg.dev"
+  - domain: "titan.lukapg.dev"
     answer: "{{ hostvars['traefik']['ansible_host'] }}"
   - domain: "tn.lukapg.dev"
     answer: "{{ hostvars['traefik']['ansible_host'] }}"

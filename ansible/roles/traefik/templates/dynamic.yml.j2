@@ -332,7 +332,7 @@ http:
 
     # Proxmox VE (n5p) - HTTPS self-signed backend, noVNC over WebSocket
     proxmox-secure:
-      rule: "Host(`n5p.{{ traefik_domain | default('lukapg.dev') }}`)"
+      rule: "Host(`titan.{{ traefik_domain | default('lukapg.dev') }}`)"
       entryPoints:
         - websecure
         - websecure-lan
@@ -464,7 +464,7 @@ http:
     proxmox:
       loadBalancer:
         servers:
-          - url: "https://{{ hostvars['n5p']['ansible_host'] }}:8006"
+          - url: "https://{{ hostvars['titan']['ansible_host'] }}:8006"
         passHostHeader: true
         serversTransport: proxmox-tls
 

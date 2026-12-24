@@ -4,7 +4,7 @@
 # This creates a reusable template for rapid VM provisioning.
 
 - name: Download Ubuntu cloud image
-  hosts: n5p
+  hosts: titan
   become: true
   vars_files:
     - vars/cloudinit_template.yml
@@ -34,7 +34,7 @@
         msg: "Ubuntu {{ ubuntu_version }} cloud image {{ 'downloaded' if image_download is changed else 'already exists' }} at {{ cloud_image_path }}"
 
 - name: Create cloud-init template VM
-  hosts: n5p
+  hosts: titan
   become: true
   vars_files:
     - vars/cloudinit_template.yml
@@ -106,7 +106,7 @@
       changed_when: true
 
 - name: Configure cloud-init defaults
-  hosts: n5p
+  hosts: titan
   become: true
   vars_files:
     - vars/cloudinit_template.yml
@@ -150,7 +150,7 @@
         msg: "Cloud-init configured with user 'ubuntu', SSH key, DNS servers, and DHCP"
 
 - name: Convert VM to template
-  hosts: n5p
+  hosts: titan
   become: true
   vars_files:
     - vars/cloudinit_template.yml

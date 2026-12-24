@@ -47,7 +47,7 @@
           - "=============================================="
 
 - name: Clone VMs from template
-  hosts: n5p
+  hosts: titan
   become: true
   vars_files:
     - vars/cloudinit_template.yml
@@ -301,7 +301,7 @@
           - "=============================================="
 
 - name: Wait for new VMs to be ready
-  hosts: n5p
+  hosts: titan
   become: true
   vars_files:
     - vars/vms.yml
@@ -369,7 +369,7 @@
 - name: Reconcile VM memory caps
   # Tagged `vm-memory-reconcile` so it can be run in isolation when the
   # create-flow is not needed: ansible-playbook provision-vms.yml --tags vm-memory-reconcile
-  hosts: n5p
+  hosts: titan
   become: true
   gather_facts: false
   tags:
@@ -409,7 +409,7 @@
 # For existing VMs, PVE keeps whatever `balloon:` was set last, so a change
 # in vars/vms.yml would silently never apply without this block.
 - name: Reconcile VM balloon floors
-  hosts: n5p
+  hosts: titan
   become: true
   gather_facts: false
   vars_files:
@@ -452,7 +452,7 @@
 - name: Reconcile VM onboot and startup order
   # Tagged `vm-startup-reconcile` so it can be run in isolation when the
   # create-flow is not needed: ansible-playbook provision-vms.yml --tags vm-startup-reconcile
-  hosts: n5p
+  hosts: titan
   become: true
   gather_facts: false
   tags:
