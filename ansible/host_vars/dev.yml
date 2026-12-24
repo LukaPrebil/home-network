@@ -16,7 +16,7 @@ admin_users:
     ssh_key: "{{ vault_luka_ssh_public_key }}"
 
 # Suppress upstream oh-my-zsh install. Default in common is true to
-# preserve existing behaviour for n5p, docker hosts, etc.
+# preserve existing behaviour for titan, docker hosts, etc.
 common_install_oh_my_zsh: false
 
 # Defense in depth - this box never needs root SSH.
@@ -43,8 +43,8 @@ dev_vm_dotfiles_ref: HEAD  # pin to a SHA when something is in flight upstream
 # AdGuard primary + secondary already gives two-server redundancy; if both are
 # down DNS legitimately fails rather than silently bypassing filtering.
 dns_servers:
-  - 192.168.30.145  # AdGuard Home (primary, LXC on n5p)
-  - 192.168.30.110  # AdGuard Home (secondary, native on rpi4)
+  - 192.168.30.145  # AdGuard Home (primary, LXC on titan)
+  - 192.168.30.110  # AdGuard Home (secondary, native on phobos)
 
 # SSH allowlist - trusted + management + transitional landing net. The plan
 # originally pinned this to a single DHCP-reserved MacBook IP, but the

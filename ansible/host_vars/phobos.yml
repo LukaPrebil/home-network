@@ -1,5 +1,5 @@
 ---
-# Host-specific variables for rpi4 (Raspberry Pi 4)
+# Host-specific variables for phobos (Raspberry Pi 4)
 #
 # Hardware: Raspberry Pi 4 Model B
 # Role: Secondary DNS server and IoT services
@@ -32,7 +32,7 @@ matter_server_log_level: "info"
 # rpi4 also runs Matter Server + AdGuard secondary; if it goes offline,
 # all three of those (plus off-LAN tailnet access) become unreachable
 # until it's back.
-tailscale_hostname: rpi4
+tailscale_hostname: phobos
 tailscale_advertise_tags: "tag:subnet-router"
 tailscale_accept_dns: false        # rpi4 is on the LAN; AdGuard is direct
 tailscale_accept_routes: false     # don't accept tailnet-pushed routes (no self-loop)
@@ -46,12 +46,12 @@ tailscale_advertise_routes:
 tailscale_ssh: true
 
 # Wake page: who may press the button, and which hosts it can wake. The probe
-# target is n5p's pveproxy: when it answers, the hypervisor is back, which is the
+# target is titan's pveproxy: when it answers, the hypervisor is back, which is the
 # only claim the page makes.
 wake_page_allow_login: "LukaPrebil@github"
 wake_page_hosts:
-  - name: n5p
+  - name: titan
     mac: "38:05:25:32:36:c8"  # enp197s0, the NIC wol-arm.service keeps armed
-    probe_host: "{{ hostvars['n5p'].ansible_host }}"
+    probe_host: "{{ hostvars['titan'].ansible_host }}"
     probe_port: 8006
 tailscale_authkey: "{{ vault_tailscale_router_auth_key }}"

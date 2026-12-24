@@ -13,7 +13,7 @@
 # See docs/infrastructure/truenas-virtio-tuning.md.
 
 - name: Download TrueNAS Scale ISO
-  hosts: n5p
+  hosts: titan
   become: true
   vars:
     truenas_version: "25.04.2.4"
@@ -40,7 +40,7 @@
         msg: "TrueNAS ISO {{ 'downloaded' if iso_download is changed else 'already exists' }} at {{ truenas_iso_path }}"
 
 - name: Provision-or-converge TrueNAS VM
-  hosts: n5p
+  hosts: titan
   become: true
   vars_files:
     - group_vars/all/main.yml  # truenas_nfs_server for the NFS readiness gate

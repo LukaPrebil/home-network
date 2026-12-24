@@ -26,9 +26,9 @@ scrape_configs:
       cluster: ['1']
       node: ['1']
     static_configs:
-      - targets: ['{{ hostvars['n5p']['ansible_host'] }}']
+      - targets: ['{{ hostvars['titan']['ansible_host'] }}']
         labels:
-          instance: 'n5p'
+          instance: 'titan'
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

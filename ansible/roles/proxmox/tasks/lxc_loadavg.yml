@@ -105,7 +105,7 @@
   ansible.builtin.command:
     argv:
       - dig
-      - "@{{ hostvars['rpi4']['ansible_host'] }}"
+      - "@{{ hostvars['phobos']['ansible_host'] }}"
       - google.com
       - +short
       - +time=2

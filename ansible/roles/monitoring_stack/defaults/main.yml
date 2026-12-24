@@ -42,7 +42,7 @@ monitoring_stack_cadvisor_port: 8080
 # Proxmox Exporter configuration
 monitoring_stack_proxmox_exporter_version: "3.12.0"
 monitoring_stack_proxmox_exporter_port: 9221
-monitoring_stack_proxmox_api_url: "https://{{ hostvars['n5p']['ansible_host'] }}:8006"
+monitoring_stack_proxmox_api_url: "https://{{ hostvars['titan']['ansible_host'] }}:8006"
 # Verification stays OFF (accepted risk, fix-list M-10): the exporter image's
 # Python 3.13+ enables strict X509 verification, and the legacy PVE cluster
 # root CA lacks the keyUsage extension strict mode requires - the chain can

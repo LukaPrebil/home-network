@@ -12,7 +12,7 @@
 # 4. Starts the VM
 
 - name: Download Home Assistant OS image
-  hosts: n5p
+  hosts: titan
   become: true
   vars_files:
     - vars/haos.yml
@@ -59,7 +59,7 @@
         msg: "HAOS image {{ 'downloaded and extracted' if image_download is changed else 'already exists' }} at {{ image_path }}"
 
 - name: Create Home Assistant OS VM
-  hosts: n5p
+  hosts: titan
   become: true
   vars_files:
     - vars/haos.yml
@@ -191,7 +191,7 @@
 # tasks (including the create-line --balloon flag) never apply to an
 # existing VM. This separate play runs unconditionally and converges drift.
 - name: Reconcile HAOS balloon floor
-  hosts: n5p
+  hosts: titan
   become: true
   gather_facts: false
   vars_files:
@@ -223,7 +223,7 @@
 - name: Reconcile HAOS onboot and startup order
   # Tagged `haos-startup-reconcile` so it can be run in isolation:
   # ansible-playbook provision-haos.yml --tags haos-startup-reconcile
-  hosts: n5p
+  hosts: titan
   become: true
   gather_facts: false
   tags:
