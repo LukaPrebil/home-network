@@ -32,7 +32,7 @@ Prepare Europa for a full-disk Proxmox VE 9 install.
 Usage: $(basename "$0") --macbook USER@HOST [options]
 
 Required:
-  --macbook USER@HOST  SSH target for the macOS MacBook (uses your SSH config)
+  --macbook USER@HOST  SSH target for the macOS MacBook (uses your SSH config; requires an IdentityFile under BatchMode)
 
 Options:
   --titan USER@HOST       SSH target for Titan (default: $TITAN)
@@ -169,12 +169,12 @@ if [ "$dir_meta" != "root:700" ]; then
   echo "error: $EXPORTS_PATH must be root:700 (got $dir_meta)" >&2
   exit 1
 fi
-if find "$EXPORTS_PATH" -maxdepth 1 -type l | grep -q .; then
+if [ -n "$(find "$EXPORTS_PATH" -maxdepth 1 -type l -print -quit)" ]; then
   echo "error: symlinks are not allowed in $EXPORTS_PATH" >&2
   exit 1
 fi
 bad_meta="$(find "$EXPORTS_PATH" -maxdepth 1 -type f -printf '%u:%m\n')"
-if [ -n "$bad_meta" ] && printf '%s\n' "$bad_meta" | grep -Ev '^root:(600|400)$' | grep -q .; then
+if [ -n "$bad_meta" ] && grep -Evq '^root:(600|400)$' <<< "$bad_meta"; then
   echo "error: all files in $EXPORTS_PATH must be root-owned mode 600 or 400" >&2
   exit 1
 fi
@@ -224,15 +224,14 @@ REMOTE
   "${MACBOOK_SSH[@]}" "$MACBOOK" "cat > $(printf '%q' "$MACBOOK_FW_SCRIPT") && chmod 700 $(printf '%q' "$MACBOOK_FW_SCRIPT")" < "$FW_SCRIPT_LOCAL"
   if ! "${MACBOOK_SSH[@]}" "$MACBOOK" "bash -s" <<REMOTE
 set -e
-trap 'rm -f $(printf '%q' "$MACBOOK_FW_SCRIPT")" EXIT INT TERM HUP
 rm -f "\$HOME/Downloads/firmware.tar"
 log=\$(mktemp /tmp/europa-firmware-log.XXXXXX)
 trap 'rm -f $(printf '%q' "$MACBOOK_FW_SCRIPT") "\$log"' EXIT INT TERM HUP
 if ! printf '2\n' | /bin/bash $(printf '%q' "$MACBOOK_FW_SCRIPT") >"\$log" 2>&1; then
-  cat "\$log" >&2
+  tail -n 20 "\$log" >&2
   exit 1
 fi
-test -s "\$HOME/Downloads/firmware.tar" || { cat "\$log" >&2; exit 1; }
+test -s "\$HOME/Downloads/firmware.tar" || { tail -n 20 "\$log" >&2; exit 1; }
 REMOTE
   then
     "${MACBOOK_SSH[@]}" "$MACBOOK" "rm -f $(printf '%q' "$MACBOOK_FW_SCRIPT")" >/dev/null 2>&1 || true

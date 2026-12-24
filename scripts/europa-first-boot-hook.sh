@@ -180,7 +180,7 @@ ACTION=="add", SUBSYSTEM=="net", KERNEL=="${INTERFACE}", TAG+="systemd", ENV{SYS
 EOF
 
 if [ -f /etc/ssh/sshd_config ] && \
-   grep -qE '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf' /etc/ssh/sshd_config; then
+   grep -qE '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf[[:space:]]*$' /etc/ssh/sshd_config; then
   ensure_file /etc/ssh/sshd_config.d/10-europa-hardening.conf 0644 <<'EOF'
 # Managed by scripts/europa-first-boot-hook.sh.
 # Keep key-only SSH before the first common-role converge. PermitRootLogin is
@@ -190,9 +190,12 @@ KbdInteractiveAuthentication no
 PubkeyAuthentication yes
 EOF
 else
+  rm -f /etc/ssh/sshd_config.d/10-europa-hardening.conf
   echo "europa-first-boot-hook: warning: sshd_config does not include sshd_config.d; leaving SSH hardening to the common role" >&2
 fi
 
+# No sshd reload here: the first-boot hook runs before network, so sshd reads
+# this drop-in on startup; the common role's handler reloads ssh after converge.
 if [ "$CHANGED" -eq 1 ]; then
   systemctl daemon-reload || true
   if command -v udevadm >/dev/null 2>&1; then
