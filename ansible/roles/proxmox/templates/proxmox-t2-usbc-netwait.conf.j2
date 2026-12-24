@@ -1,5 +1,0 @@
-# Managed by Ansible roles/proxmox/tasks/network.yml.
-# MacBookPro16,1 boots behind a USB-C Ethernet adapter that enumerates after
-# early userspace; wait for it before ifupdown2 builds vmbr0.
-[Service]
-ExecStartPre=/usr/local/sbin/proxmox-wait-primary-interface.sh {{ primary_interface }} 60
