@@ -1,0 +1,23 @@
+---
+# Host-specific variables for europa (MacBook Pro 16" 2019, MacBookPro16,1)
+
+# USB-C Ethernet adapter uplink for vmbr0 (roles/proxmox/tasks/network.yml).
+# The adapter enumerates as a predictable USB NIC name (normally enx<mac>).
+# Confirm it with `ip -br link` on europa after the PVE install and replace the
+# placeholder before the first converge; network.yml refuses the placeholder.
+primary_interface: enxREPLACE_ME
+
+# Static IPv4 address on vmbr0 (VLAN 30). The CSS326 switch port for this link
+# must be an untagged VLAN 30 access port with PVID 30. No spare PVID 30 port
+# exists today (p1, p2, p24 and p3 are in use), so re-purpose or reconfigure
+# one before the live install.
+proxmox_vmbr0_address: 192.168.30.151/24
+
+# MacBookPro16,1 has no verified WoL path and hosts none of the VMs flagged
+# snapshot_weekly; keep both hardware-specific tasks off on this node.
+proxmox_wol_enabled: false
+proxmox_snapshot_cron_enabled: false
+
+# Make early boot networking wait for the USB-C Ethernet adapter before
+# configuring vmbr0 (two Proxmox installs on this model failed without it).
+proxmox_usbc_netwait: true

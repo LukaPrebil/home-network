@@ -1,0 +1,38 @@
+# Proxmox VE 9 answer file for europa (MacBookPro16,1, 192.168.30.151/24).
+#
+# TEMPLATE: replace ROOT_PASSWORD_PLACEHOLDER and ANSIBLE_SSH_PUBLIC_KEY_PLACEHOLDER
+# with real values in a temporary copy before preparing the automated ISO.
+# Never commit the rendered file or the root key hash. Validation of this
+# template checks syntax only:
+#   proxmox-auto-install-assistant validate-answer scripts/europa-answer.toml
+#
+# This answer file is for the whole-disk automated install. The dual-boot
+# machine uses the manual partition installer over the free space left by
+# scripts/prep-macos-europa.sh with the same hostname, network and storage values.
+
+[global]
+keyboard = "en-us"
+country = "si"
+fqdn = "europa.home.local"
+mailto = "root@europa.home.local"
+timezone = "Europe/Ljubljana"
+# Replace before use; the installer requires either root-password or
+# root-password-hashed.
+root-password = "ROOT_PASSWORD_PLACEHOLDER"  # gitleaks:allow
+# Render from vault_ansible_ssh_public_key outside the repo.
+root-ssh-keys = [
+  "ANSIBLE_SSH_PUBLIC_KEY_PLACEHOLDER",
+]
+
+[network]
+source = "from-answer"
+cidr = "192.168.30.151/24"
+gateway = "192.168.30.1"
+# Primary AdGuard resolver. The secondary 192.168.30.110 is written by the
+# proxmox role's /etc/resolv.conf template after convergence.
+dns = "192.168.30.145"
+
+[disk-setup]
+# ext4 on LVM creates the local-lvm thin pool the Europa guests need.
+filesystem = "ext4"
+disk-list = ["nvme0n1"]

@@ -1,0 +1,21 @@
+#!/bin/bash
+# Managed by Ansible roles/proxmox/tasks/network.yml.
+# Wait for the uplink NIC to enumerate before ifupdown2 configures vmbr0.
+# On the T2 MacBook the USB-C Ethernet adapter appears after early userspace;
+# without this wait ifupdown2-pre and networking fail and vmbr0 stays down.
+set -euo pipefail
+
+iface="${1:?usage: $0 <interface> [timeout-seconds]}"
+timeout="${2:-60}"
+
+for ((waited = 0; waited < timeout; waited++)); do
+  if [[ -d "/sys/class/net/${iface}" ]]; then
+    exit 0
+  fi
+  sleep 1
+done
+
+msg="interface ${iface} did not appear within ${timeout}s"
+logger -t proxmox-wait-primary-interface "${msg}" || true
+echo "proxmox-wait-primary-interface: ${msg}" >&2
+exit 1

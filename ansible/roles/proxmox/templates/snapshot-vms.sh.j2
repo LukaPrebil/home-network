@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Managed by Ansible. Weekly pre-upgrade snapshot of declared VMs, keep last 4.
+# Managed by Ansible. Weekly pre-upgrade snapshot of declared VMs on this node,
+# keep last 4.
 #
-# VMIDs are sourced from group_vars/vms.yml at template time: every VM with
-# snapshot_weekly: true is included. Re-render and redeploy the script via
-# the proxmox role to add or remove VMs from this list.
+# VMIDs are sourced from vars/vms.yml at template time: every VM with
+# snapshot_weekly: true whose node matches this Proxmox host is included, so
+# europa can never snapshot a titan VMID. Re-render and redeploy the script
+# via the proxmox role to add or remove VMs from this list.
 set -euo pipefail
 
 # cron runs with PATH=/usr/bin:/bin, which excludes the /usr/sbin where qm lives;
@@ -16,7 +18,7 @@ KEEP=4
 PRUNE_FAILED=0
 SNAPSHOT_FAILED=0
 
-VMIDS=({% for vm in vms_to_create | selectattr('snapshot_weekly', 'defined') | selectattr('snapshot_weekly', 'equalto', true) | list %}{{ vm.vmid }} {% endfor %})
+VMIDS=({% for vm in vms_to_create if (vm.snapshot_weekly | default(false)) and (vm.node | default('')) == inventory_hostname %}{{ vm.vmid }} {% endfor %})
 
 {% raw %}
 if [[ ${#VMIDS[@]} -eq 0 ]]; then

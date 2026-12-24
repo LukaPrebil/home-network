@@ -1,4 +1,14 @@
 ---
+# Hardware-specific tasks are on by default for titan (N5 Pro). A node without
+# boot-persistent WoL or without weekly-snapshotted VMs turns them off in
+# host_vars (europa does).
+proxmox_wol_enabled: true
+proxmox_snapshot_cron_enabled: true
+
+# Wait for the uplink NIC before ifupdown2 configures vmbr0.
+# Needed on MacBookPro16,1 behind a USB-C Ethernet adapter; off elsewhere.
+proxmox_usbc_netwait: false
+
 # Autostart reconciler (tasks/autostart_reconcile.yml). Six passes 30s apart
 # gives a ~150s window, deliberately longer than the NFS server's 90s NFSv4
 # grace period so the backstop still succeeds if the readiness gate ever hits

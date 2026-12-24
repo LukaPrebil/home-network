@@ -5,6 +5,7 @@
 vms_to_create:
   - name: containers
     vmid: 111  # Rebuilt onto 26.04 2026-08-21; predecessor 101 kept stopped as rollback
+    node: titan
     vlan_id: null  # VLAN 30 via switch-port PVID (untagged)
     ip: 192.168.30.140
     gateway: 192.168.30.1
@@ -36,6 +37,7 @@ vms_to_create:
 
   - name: dev
     vmid: 148
+    node: titan
     vlan_id: null  # VLAN 30 (Servers) via switch-port PVID
     ip: 192.168.30.148
     gateway: 192.168.30.1

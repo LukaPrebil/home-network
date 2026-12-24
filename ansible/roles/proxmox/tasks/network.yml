@@ -1,6 +1,16 @@
 ---
 # Proxmox network configuration tasks
 
+- name: Assert per-host network identity is configured
+  ansible.builtin.assert:
+    that:
+      - primary_interface | default('') | length > 0
+      - "'REPLACE' not in (primary_interface | default(''))"
+      - proxmox_vmbr0_address | default('') | length > 0
+    fail_msg: >-
+      Set primary_interface (from `ip -br link`) and proxmox_vmbr0_address in
+      host_vars/{{ inventory_hostname }}.yml before converging the proxmox role.
+
 - name: Ensure /etc/network/interfaces.d directory exists
   ansible.builtin.file:
     path: /etc/network/interfaces.d
@@ -13,6 +23,25 @@
     dest: /etc/resolv.conf
     mode: '0644'
   notify: Test DNS resolution
+
+- name: Remove installer-written vmbr0 stanza with auto line
+  # The PVE installer writes an unmarked vmbr0 stanza; blockinfile would append
+  # a second one. Strip it before inserting the managed block. The negative
+  # lookbehind keeps the managed block (preceded by its BEGIN marker) intact.
+  ansible.builtin.replace:
+    path: /etc/network/interfaces
+    regexp: '(?<!# BEGIN ANSIBLE MANAGED - vmbr0\n)^auto[ \t]+vmbr0[ \t]*\niface[ \t]+vmbr0[ \t]+inet[ \t]+static[ \t]*\n(?:[ \t]+[^\n]*\n?)*'
+    replace: ''
+  notify: Restart networking
+
+- name: Remove installer-written vmbr0 stanza without auto line
+  # Fallback for an installer or manual file that omits the auto line. Exclude
+  # the managed block, whose iface line is preceded by 'auto vmbr0'.
+  ansible.builtin.replace:
+    path: /etc/network/interfaces
+    regexp: '(?<!# BEGIN ANSIBLE MANAGED - vmbr0\n)(?<!auto vmbr0\n)^iface[ \t]+vmbr0[ \t]+inet[ \t]+static[ \t]*\n(?:[ \t]+[^\n]*\n?)*'
+    replace: ''
+  notify: Restart networking
 
 - name: Configure main network bridge (vmbr0) with VLAN awareness
   ansible.builtin.blockinfile:
@@ -31,6 +60,45 @@
               # {{ proxmox_bridges[0].comment }}
     create: false
   notify: Restart networking
+
+- name: Ensure systemd drop-in directories for USB-C uplink wait
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.d"
+    state: directory
+    mode: '0755'
+  loop:
+    - ifupdown2-pre.service
+    - networking.service
+  when: proxmox_usbc_netwait | default(false) | bool
+
+- name: Deploy wait-for-uplink script for early boot networking
+  ansible.builtin.template:
+    src: proxmox-wait-primary-interface.sh.j2
+    dest: /usr/local/sbin/proxmox-wait-primary-interface.sh
+    owner: root
+    group: root
+    mode: '0755'
+  when: proxmox_usbc_netwait | default(false) | bool
+
+- name: Deploy systemd drop-ins that wait for the uplink NIC before networking
+  ansible.builtin.template:
+    src: proxmox-t2-usbc-netwait.conf.j2
+    dest: "/etc/systemd/system/{{ item }}.d/10-wait-primary-interface.conf"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - ifupdown2-pre.service
+    - networking.service
+  register: proxmox_usbc_netwait_dropins
+  when: proxmox_usbc_netwait | default(false) | bool
+
+- name: Reload systemd after USB-C wait drop-ins changed  # noqa: no-handler
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when:
+    - proxmox_usbc_netwait | default(false) | bool
+    - proxmox_usbc_netwait_dropins is changed
 
 - name: Display network reconfiguration notice
   ansible.builtin.debug:
