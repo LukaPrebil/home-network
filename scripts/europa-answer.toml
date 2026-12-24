@@ -6,7 +6,9 @@
 #
 # TEMPLATE: replace ROOT_PASSWORD_HASH_PLACEHOLDER and
 # ANSIBLE_SSH_PUBLIC_KEY_PLACEHOLDER in a temporary copy outside the repo
-# before running prepare-iso. Never commit the rendered file. Validate with:
+# before running prepare-iso. Never commit the rendered file. The disk-list
+# below is single-use for this host; do not reuse the rendered answer file on
+# another machine. Validate with:
 #   proxmox-auto-install-assistant validate-answer <rendered-answer.toml>
 #
 # The prep script renders this template on the control Mac, uploads it to
@@ -19,7 +21,7 @@ fqdn = "europa.home.local"
 mailto = "root@europa.home.local"
 timezone = "Europe/Ljubljana"
 # Rendered as a random crypt(3) hash (openssl passwd -6); never a plaintext password.
-root-password-hashed = "ROOT_PASSWORD_HASH_PLACEHOLDER"  # gitleaks:allow
+root-password-hashed = "ROOT_PASSWORD_HASH_PLACEHOLDER"
 # Rendered from vault_ansible_ssh_public_key outside the repo.
 root-ssh-keys = [
   "ANSIBLE_SSH_PUBLIC_KEY_PLACEHOLDER",

@@ -13,11 +13,14 @@ EXPORTS_PATH="/root/europa-exports"
 FIRMWARE_PATH="/root/europa-wifi-firmware/firmware.tar"
 WORK_DIR="/root/europa-install"
 WRITE_USB=0
+YES_DESTROY=0
 USB_DEVICE=""
 USB_DISK=""
 PVE_ISO_VERSION="9.3-1"
 PVE_ISO_URL="https://download.proxmox.com/iso/proxmox-ve_${PVE_ISO_VERSION}.iso"
 PVE_ISO_SHA256="cc4fc97b9ac3a5712ad5b665195753571923a18e11f5c2ebb113fdc29a50bd36"
+FW_SCRIPT_URL="https://raw.githubusercontent.com/t2linux/wiki/0a60cf22516c49a445c5edd1b3910f158dbc92f5/docs/tools/firmware.sh"
+FW_SCRIPT_SHA256="f6b84f9a467fe5a0ba7332b3131f947844db480aed1dd4eed8ebbbc7ee04a340"
 TMP_DIR=""
 REMOTE_ANSWER=""
 
@@ -38,6 +41,7 @@ Options:
   --work-dir PATH         Titan work directory (default: $WORK_DIR)
   --write-usb             copy the prepared ISO and write the USB drive
   --usb-device DEVICE     external whole disk for --write-usb (for example /dev/diskN)
+  --yes-destroy           confirm the USB whole disk will be erased (required with --write-usb)
   --help                  show this help
 
 This script never touches the MacBook disk. The full-disk wipe happens later
@@ -55,6 +59,7 @@ while [ $# -gt 0 ]; do
     --work-dir) WORK_DIR="$2"; shift 2 ;;
     --write-usb) WRITE_USB=1; shift ;;
     --usb-device) USB_DEVICE="$2"; shift 2 ;;
+    --yes-destroy) YES_DESTROY=1; shift ;;
     --help|-h) usage; exit 0 ;;
     *) echo "unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -70,6 +75,10 @@ if [ "$WRITE_USB" -eq 1 ]; then
     echo "error: --write-usb requires --usb-device /dev/diskN" >&2
     exit 2
   fi
+  if [ "$YES_DESTROY" -ne 1 ]; then
+    echo "error: --write-usb also requires --yes-destroy (the whole USB disk will be erased)" >&2
+    exit 2
+  fi
   USB_DISK="${USB_DEVICE#/dev/}"
   case "$USB_DISK" in
     disk[0-9]|disk[0-9][0-9]) ;;
@@ -80,11 +89,11 @@ if [ "$(uname -s)" != "Darwin" ]; then
   echo "error: run this script on the macOS control Mac" >&2
   exit 1
 fi
-for cmd in ssh sops openssl python3; do
+for cmd in ssh sops openssl python3 curl shasum; do
   command -v "$cmd" >/dev/null || { echo "error: missing local command: $cmd" >&2; exit 1; }
 done
 if [ "$WRITE_USB" -eq 1 ]; then
-  for cmd in hdiutil diskutil plutil shasum sudo; do
+  for cmd in hdiutil diskutil plutil sudo; do
     command -v "$cmd" >/dev/null || { echo "error: missing local command: $cmd" >&2; exit 1; }
   done
 fi
@@ -99,9 +108,11 @@ for path in \
   [ -r "$path" ] || { echo "error: missing repo file: $path" >&2; exit 1; }
 done
 
-TITAN_SSH=(ssh -i "$TITAN_KEY" -o ConnectTimeout=15)
+TITAN_SSH=(ssh -i "$TITAN_KEY" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15)
+MACBOOK_SSH=(ssh -o BatchMode=yes -o ConnectTimeout=15)
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/europa-prep.XXXXXX")"
 chmod 700 "$TMP_DIR"
+umask 077
 
 cleanup() {
   if [ -n "$REMOTE_ANSWER" ]; then
@@ -109,10 +120,10 @@ cleanup() {
   fi
   rm -rf "$TMP_DIR"
 }
-trap cleanup EXIT
+trap cleanup EXIT INT TERM HUP
 
 echo "==> Checking MacBook ($MACBOOK)"
-ssh -o ConnectTimeout=15 "$MACBOOK" 'bash -s' <<'REMOTE'
+"${MACBOOK_SSH[@]}" "$MACBOOK" 'bash -s' <<'REMOTE'
 set -e
 sw_vers
 df -h /
@@ -122,10 +133,10 @@ if [ -n "${gw:-}" ] && ! ping -c 1 -t 3 "$gw" >/dev/null 2>&1; then
   echo "error: MacBook cannot ping its default gateway $gw" >&2
   exit 1
 fi
-curl -sk --max-time 4 https://192.168.30.128:8006 >/dev/null || {
-  echo "error: MacBook cannot reach Titan pveproxy at 192.168.30.128:8006" >&2
+if ! nc -z -w 4 192.168.30.128 8006 >/dev/null 2>&1; then
+  echo "error: MacBook cannot reach Titan pveproxy port at 192.168.30.128:8006" >&2
   exit 1
-}
+fi
 echo "MacBook network checks passed"
 REMOTE
 
@@ -146,8 +157,18 @@ if [ ! -d "$EXPORTS_PATH" ]; then
   echo "error: exports directory missing on Titan: $EXPORTS_PATH" >&2
   exit 1
 fi
+dir_meta=$(stat -c '%U:%a' "$EXPORTS_PATH")
+if [ "$dir_meta" != "root:700" ]; then
+  echo "error: $EXPORTS_PATH must be root:700 (got $dir_meta)" >&2
+  exit 1
+fi
 if find "$EXPORTS_PATH" -maxdepth 1 -type l | grep -q .; then
   echo "error: symlinks are not allowed in $EXPORTS_PATH" >&2
+  exit 1
+fi
+bad_meta=$(find "$EXPORTS_PATH" -maxdepth 1 -type f \( -name '*.p12' -o -iname '*password*.csv' \) -printf '%u:%m\n' | grep -Ev '^root:(600|400)$' || true)
+if [ -n "$bad_meta" ]; then
+  echo "error: export files in $EXPORTS_PATH must be root-owned mode 600 or 400" >&2
   exit 1
 fi
 p12=$(find "$EXPORTS_PATH" -maxdepth 1 -type f -name '*.p12' -size +0c | wc -l | tr -d ' ')
@@ -180,7 +201,10 @@ then
   echo "Wi-Fi firmware already staged: $FIRMWARE_PATH"
 else
   echo "Extracting Wi-Fi firmware from the MacBook (T2 Linux firmware script Method 2)"
-  ssh "$MACBOOK" 'bash -s' <<'REMOTE'
+  FW_SCRIPT_LOCAL="$TMP_DIR/europa-firmware.sh"
+  curl --proto '=https' --fail --location --retry 3 --output "$FW_SCRIPT_LOCAL" "$FW_SCRIPT_URL"
+  echo "${FW_SCRIPT_SHA256}  ${FW_SCRIPT_LOCAL}" | shasum -a 256 -c -
+  "${MACBOOK_SSH[@]}" "$MACBOOK" 'bash -s' <<'REMOTE'
 set -e
 if [ ! -x /Library/Developer/CommandLineTools/usr/bin/python3 ] && \
    [ ! -x /Applications/Xcode.app/Contents/Developer/usr/bin/python3 ] && \
@@ -188,19 +212,34 @@ if [ ! -x /Library/Developer/CommandLineTools/usr/bin/python3 ] && \
   echo "error: python3 or Xcode command line tools are required for T2 firmware extraction" >&2
   exit 1
 fi
-curl -fsSL https://wiki.t2linux.org/tools/firmware.sh -o /tmp/europa-firmware.sh
-printf '2\n' | /bin/bash /tmp/europa-firmware.sh
-test -s "$HOME/Downloads/firmware.tar"
-rm -f /tmp/europa-firmware.sh
 REMOTE
+  MACBOOK_FW_SCRIPT="$("${MACBOOK_SSH[@]}" "$MACBOOK" 'mktemp /tmp/europa-firmware.XXXXXX')"
+  "${MACBOOK_SSH[@]}" "$MACBOOK" "cat > $(printf '%q' "$MACBOOK_FW_SCRIPT") && chmod 700 $(printf '%q' "$MACBOOK_FW_SCRIPT")" < "$FW_SCRIPT_LOCAL"
+  if ! "${MACBOOK_SSH[@]}" "$MACBOOK" "bash -s" <<REMOTE
+set -e
+trap 'rm -f $(printf '%q' "$MACBOOK_FW_SCRIPT")" EXIT INT TERM HUP
+printf '2\n' | /bin/bash $(printf '%q' "$MACBOOK_FW_SCRIPT") >/tmp/europa-firmware.log 2>&1
+test -s "\$HOME/Downloads/firmware.tar"
+REMOTE
+  then
+    "${MACBOOK_SSH[@]}" "$MACBOOK" "rm -f $(printf '%q' "$MACBOOK_FW_SCRIPT")" >/dev/null 2>&1 || true
+    echo "error: T2 firmware extraction failed on the MacBook" >&2
+    exit 1
+  fi
   FW_PART="${FIRMWARE_PATH}.part"
+  FW_DIR="$(dirname "$FIRMWARE_PATH")"
   ssh "${TITAN_SSH[@]}" "$TITAN" \
-    "sudo -n install -d -m 0700 $(printf '%q' "$(dirname "$FIRMWARE_PATH")")"
-  ssh "$MACBOOK" 'cat "$HOME/Downloads/firmware.tar"' | \
-    ssh "${TITAN_SSH[@]}" "$TITAN" "sudo -n tee -- $(printf '%q' "$FW_PART") >/dev/null"
+    "sudo -n install -d -m 0700 $(printf '%q' "$FW_DIR") && sudo -n chmod 0700 $(printf '%q' "$FW_DIR") && sudo -n install -m 0600 /dev/null $(printf '%q' "$FW_PART")"
+  if ! "${MACBOOK_SSH[@]}" "$MACBOOK" 'cat "$HOME/Downloads/firmware.tar"' | \
+    ssh "${TITAN_SSH[@]}" "$TITAN" "sudo -n tee -- $(printf '%q' "$FW_PART") >/dev/null"; then
+    ssh "${TITAN_SSH[@]}" "$TITAN" "sudo -n rm -f $(printf '%q' "$FW_PART")" >/dev/null 2>&1 || true
+    echo "error: failed to stream firmware tarball to Titan" >&2
+    exit 1
+  fi
   ssh "${TITAN_SSH[@]}" "$TITAN" \
     "sudo -n env FW_PART=$(printf '%q' "$FW_PART") FIRMWARE_PATH=$(printf '%q' "$FIRMWARE_PATH") bash -s" <<'REMOTE'
 set -euo pipefail
+umask 077
 if [ ! -f "$FW_PART" ] || [ -L "$FW_PART" ] || [ ! -s "$FW_PART" ]; then
   rm -f "$FW_PART"
   echo "error: extracted firmware tarball is empty or not a regular file" >&2
@@ -208,6 +247,8 @@ if [ ! -f "$FW_PART" ] || [ -L "$FW_PART" ] || [ ! -s "$FW_PART" ]; then
 fi
 chmod 0600 "$FW_PART"
 mv -f "$FW_PART" "$FIRMWARE_PATH"
+sha256sum "$FIRMWARE_PATH" | awk '{print $1}' > "${FIRMWARE_PATH}.sha256"
+chmod 0600 "${FIRMWARE_PATH}.sha256"
 echo "Wi-Fi firmware staged: $(stat -c '%s' "$FIRMWARE_PATH") bytes"
 REMOTE
 fi
@@ -222,7 +263,8 @@ if [ -f "$iso" ] && echo "${SHA}  ${iso}" | sha256sum -c - >/dev/null 2>&1; then
   echo "ISO already present and verified: $iso"
 else
   echo "Downloading ${URL}"
-  curl --fail --location --retry 3 --continue-at - --output "${iso}.part" "$URL"
+  install -m 0600 /dev/null "${iso}.part"
+  curl --proto '=https' --fail --location --retry 3 --continue-at - --output "${iso}.part" "$URL"
   if ! echo "${SHA}  ${iso}.part" | sha256sum -c -; then
     echo "error: ISO checksum mismatch; removing ${iso}.part" >&2
     rm -f "${iso}.part"
@@ -245,14 +287,16 @@ if [ -z "$ROOT_HASH" ]; then
   exit 1
 fi
 ANSWER_LOCAL="$TMP_DIR/europa-answer.toml"
-python3 - "$ROOT_DIR/scripts/europa-answer.toml" "$ANSWER_LOCAL" "$ROOT_HASH" "$SSH_PUBLIC_KEY" <<'PY'
+printf '%s\n%s\n' "$ROOT_HASH" "$SSH_PUBLIC_KEY" | python3 -c '
 import sys
-src, dst, root_hash, ssh_key = sys.argv[1:]
+src, dst = sys.argv[1], sys.argv[2]
+root_hash = sys.stdin.readline().rstrip("\n")
+ssh_key = sys.stdin.readline().strip()
 text = open(src).read()
 text = text.replace("ROOT_PASSWORD_HASH_PLACEHOLDER", root_hash)
-text = text.replace("ANSIBLE_SSH_PUBLIC_KEY_PLACEHOLDER", ssh_key.strip())
+text = text.replace("ANSIBLE_SSH_PUBLIC_KEY_PLACEHOLDER", ssh_key)
 open(dst, "w").write(text)
-PY
+' "$ROOT_DIR/scripts/europa-answer.toml" "$ANSWER_LOCAL"
 chmod 600 "$ANSWER_LOCAL"
 if grep -q 'PLACEHOLDER' "$ANSWER_LOCAL"; then
   echo "error: rendered answer file still contains a placeholder" >&2
@@ -261,12 +305,12 @@ fi
 
 echo "==> Uploading and preparing the ISO on Titan"
 ssh "${TITAN_SSH[@]}" "$TITAN" \
-  "sudo -n install -d -m 0700 $(printf '%q' "$WORK_DIR")"
+  "sudo -n install -d -m 0700 $(printf '%q' "$WORK_DIR") && sudo -n chmod 0700 $(printf '%q' "$WORK_DIR")"
 REMOTE_ANSWER="$WORK_DIR/answer.toml"
+ssh "${TITAN_SSH[@]}" "$TITAN" "sudo -n install -m 0600 /dev/null $(printf '%q' "$REMOTE_ANSWER")"
 ssh "${TITAN_SSH[@]}" "$TITAN" "sudo -n tee -- $(printf '%q' "$REMOTE_ANSWER") >/dev/null" < "$ANSWER_LOCAL"
-ssh "${TITAN_SSH[@]}" "$TITAN" "sudo -n chmod 0600 $(printf '%q' "$REMOTE_ANSWER")"
+ssh "${TITAN_SSH[@]}" "$TITAN" "sudo -n install -m 0755 /dev/null $(printf '%q' "$WORK_DIR/europa-first-boot-hook.sh")"
 ssh "${TITAN_SSH[@]}" "$TITAN" "sudo -n tee -- $(printf '%q' "$WORK_DIR/europa-first-boot-hook.sh") >/dev/null" < "$ROOT_DIR/scripts/europa-first-boot-hook.sh"
-ssh "${TITAN_SSH[@]}" "$TITAN" "sudo -n chmod 0755 $(printf '%q' "$WORK_DIR/europa-first-boot-hook.sh")"
 
 ssh "${TITAN_SSH[@]}" "$TITAN" \
   "sudo -n proxmox-auto-install-assistant validate-answer $(printf '%q' "$REMOTE_ANSWER")"
@@ -299,11 +343,17 @@ if [ "$WRITE_USB" -eq 1 ]; then
   DISK_INFO="$(diskutil info -plist "$USB_DISK")"
   internal="$(plutil -extract Internal raw -o - - <<< "$DISK_INFO" 2>/dev/null || echo true)"
   whole="$(plutil -extract WholeDisk raw -o - - <<< "$DISK_INFO" 2>/dev/null || echo false)"
+  ejectable="$(plutil -extract Ejectable raw -o - - <<< "$DISK_INFO" 2>/dev/null || echo false)"
+  removable="$(plutil -extract RemovableMedia raw -o - - <<< "$DISK_INFO" 2>/dev/null || echo false)"
+  mounted="$(plutil -extract Mounted raw -o - - <<< "$DISK_INFO" 2>/dev/null || echo true)"
   total_size="$(plutil -extract TotalSize raw -o - - <<< "$DISK_INFO" 2>/dev/null || echo 0)"
-  if [ "$internal" = "true" ] || [ "$whole" != "true" ]; then
-    echo "error: /dev/$USB_DISK is not an external whole disk; refusing to write" >&2
+  media_name="$(plutil -extract MediaName raw -o - - <<< "$DISK_INFO" 2>/dev/null || echo unknown)"
+  if [ "$internal" != "false" ] || [ "$whole" != "true" ] || \
+     { [ "$ejectable" != "true" ] && [ "$removable" != "true" ]; }; then
+    echo "error: /dev/$USB_DISK is not an external removable whole disk; refusing to write" >&2
     exit 1
   fi
+  echo "Target USB disk: /dev/$USB_DISK ($media_name, $total_size bytes)"
   PREPARED_LOCAL="$TMP_DIR/europa-prepared.iso"
   ssh "${TITAN_SSH[@]}" "$TITAN" "sudo -n cat -- $(printf '%q' "$WORK_DIR/europa-prepared.iso")" > "$PREPARED_LOCAL"
   local_size="$(stat -f%z "$PREPARED_LOCAL")"
@@ -329,7 +379,12 @@ if [ "$WRITE_USB" -eq 1 ]; then
   else
     DMG="$DMG_BASE"
   fi
-  diskutil unmountDisk "/dev/$USB_DISK" >/dev/null 2>&1 || true
+  if [ "$mounted" = "true" ]; then
+    if ! diskutil unmountDisk "/dev/$USB_DISK" >/dev/null 2>&1; then
+      echo "error: failed to unmount /dev/$USB_DISK; refusing to write" >&2
+      exit 1
+    fi
+  fi
   sudo dd if="$DMG" of="/dev/r${USB_DISK}" bs=1m
   sync
   diskutil eject "/dev/$USB_DISK" >/dev/null 2>&1 || true
@@ -358,7 +413,10 @@ data on Europa's internal disk.
 4. After reboot, remove europa from unprovisioned_hosts, set primary_interface
    in ansible/host_vars/europa.yml from \`ip -br link\`, then run:
      cd ansible && ansible-playbook site.yml --limit europa --tags common -u root
-5. After validation, clean up Titan staging and local copies:
-     ssh -i $TITAN_KEY $TITAN 'sudo -n rm -rf $WORK_DIR $EXPORTS_PATH'
+5. The prepared ISO embeds the answer file (root hash + SSH key). After install:
+     ssh -i $TITAN_KEY $TITAN 'sudo -n rm -rf $WORK_DIR'
+   Reformat the USB stick to remove the installer image.
+6. Delete the certificate/password staging after the browser VM imports them:
+     ssh -i $TITAN_KEY $TITAN 'sudo -n rm -rf $EXPORTS_PATH'
    Keep $FIRMWARE_PATH for the Wi-Fi fallback slice until it is installed.
 EOF

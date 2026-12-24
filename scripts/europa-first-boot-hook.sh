@@ -64,7 +64,7 @@ CHANGED=0
 
 ensure_file() {
   local path="$1" mode="$2" tmp
-  tmp="$(mktemp)"
+  tmp="$(mktemp /run/europa-first-boot.XXXXXX)"
   cat > "$tmp"
   if [ -f "$path" ] && cmp -s "$tmp" "$path"; then
     rm -f "$tmp"
@@ -156,10 +156,19 @@ ensure_file /etc/systemd/system/proxmox-usbc-net-retry.service 0644 <<EOF
 Description=Retry Proxmox networking when the USB-C uplink appears
 After=networking.service
 Wants=networking.service
+StartLimitIntervalSec=60
+StartLimitBurst=3
 
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/proxmox-usbc-net-retry.sh ${INTERFACE}
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
 
 [Install]
 WantedBy=multi-user.target
@@ -170,13 +179,28 @@ ensure_file /etc/udev/rules.d/90-proxmox-usbc-net-retry.rules 0644 <<EOF
 ACTION=="add", SUBSYSTEM=="net", KERNEL=="${INTERFACE}", TAG+="systemd", ENV{SYSTEMD_WANTS}+="proxmox-usbc-net-retry.service"
 EOF
 
+ensure_file /etc/ssh/sshd_config.d/10-europa-hardening.conf 0644 <<'EOF'
+# Managed by scripts/europa-first-boot-hook.sh.
+# Keep key-only SSH before the first common-role converge.
+PermitRootLogin prohibit-password
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+ChallengeResponseAuthentication no
+PubkeyAuthentication yes
+EOF
+
 if [ "$CHANGED" -eq 1 ]; then
   systemctl daemon-reload || true
   if command -v udevadm >/dev/null 2>&1; then
     udevadm control --reload-rules || true
   fi
+  if systemctl is-active --quiet ssh.service 2>/dev/null; then
+    systemctl try-reload-or-restart ssh.service >/dev/null 2>&1 || true
+  fi
 fi
-systemctl enable proxmox-usbc-net-retry.service >/dev/null 2>&1 || true
+if ! systemctl enable proxmox-usbc-net-retry.service >/dev/null 2>&1; then
+  echo "europa-first-boot-hook: warning: could not enable proxmox-usbc-net-retry.service" >&2
+fi
 
 if [ "$CHANGED" -eq 1 ]; then
   echo "europa-first-boot-hook: updated for ${INTERFACE}"
