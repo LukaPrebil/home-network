@@ -23,6 +23,7 @@ FW_SCRIPT_URL="https://raw.githubusercontent.com/t2linux/wiki/0a60cf22516c49a445
 FW_SCRIPT_SHA256="f6b84f9a467fe5a0ba7332b3131f947844db480aed1dd4eed8ebbbc7ee04a340"
 TMP_DIR=""
 REMOTE_ANSWER=""
+REMOTE_HOOK=""
 
 usage() {
   cat <<EOF
@@ -109,7 +110,7 @@ for path in \
 done
 
 TITAN_SSH=(ssh -i "$TITAN_KEY" -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15)
-MACBOOK_SSH=(ssh -o BatchMode=yes -o ConnectTimeout=15)
+MACBOOK_SSH=(ssh -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15)
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/europa-prep.XXXXXX")"
 chmod 700 "$TMP_DIR"
 umask 077
@@ -118,9 +119,15 @@ cleanup() {
   if [ -n "$REMOTE_ANSWER" ]; then
     ssh "${TITAN_SSH[@]}" "$TITAN" "sudo -n rm -f $(printf '%q' "$REMOTE_ANSWER")" >/dev/null 2>&1 || true
   fi
+  if [ -n "$REMOTE_HOOK" ]; then
+    ssh "${TITAN_SSH[@]}" "$TITAN" "sudo -n rm -f $(printf '%q' "$REMOTE_HOOK")" >/dev/null 2>&1 || true
+  fi
   rm -rf "$TMP_DIR"
 }
-trap cleanup EXIT INT TERM HUP
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 echo "==> Checking MacBook ($MACBOOK)"
 "${MACBOOK_SSH[@]}" "$MACBOOK" 'bash -s' <<'REMOTE'
@@ -166,9 +173,9 @@ if find "$EXPORTS_PATH" -maxdepth 1 -type l | grep -q .; then
   echo "error: symlinks are not allowed in $EXPORTS_PATH" >&2
   exit 1
 fi
-bad_meta=$(find "$EXPORTS_PATH" -maxdepth 1 -type f \( -name '*.p12' -o -iname '*password*.csv' \) -printf '%u:%m\n' | grep -Ev '^root:(600|400)$' || true)
-if [ -n "$bad_meta" ]; then
-  echo "error: export files in $EXPORTS_PATH must be root-owned mode 600 or 400" >&2
+bad_meta="$(find "$EXPORTS_PATH" -maxdepth 1 -type f -printf '%u:%m\n')"
+if [ -n "$bad_meta" ] && printf '%s\n' "$bad_meta" | grep -Ev '^root:(600|400)$' | grep -q .; then
+  echo "error: all files in $EXPORTS_PATH must be root-owned mode 600 or 400" >&2
   exit 1
 fi
 p12=$(find "$EXPORTS_PATH" -maxdepth 1 -type f -name '*.p12' -size +0c | wc -l | tr -d ' ')
@@ -218,8 +225,14 @@ REMOTE
   if ! "${MACBOOK_SSH[@]}" "$MACBOOK" "bash -s" <<REMOTE
 set -e
 trap 'rm -f $(printf '%q' "$MACBOOK_FW_SCRIPT")" EXIT INT TERM HUP
-printf '2\n' | /bin/bash $(printf '%q' "$MACBOOK_FW_SCRIPT") >/tmp/europa-firmware.log 2>&1
-test -s "\$HOME/Downloads/firmware.tar"
+rm -f "\$HOME/Downloads/firmware.tar"
+log=\$(mktemp /tmp/europa-firmware-log.XXXXXX)
+trap 'rm -f $(printf '%q' "$MACBOOK_FW_SCRIPT") "\$log"' EXIT INT TERM HUP
+if ! printf '2\n' | /bin/bash $(printf '%q' "$MACBOOK_FW_SCRIPT") >"\$log" 2>&1; then
+  cat "\$log" >&2
+  exit 1
+fi
+test -s "\$HOME/Downloads/firmware.tar" || { cat "\$log" >&2; exit 1; }
 REMOTE
   then
     "${MACBOOK_SSH[@]}" "$MACBOOK" "rm -f $(printf '%q' "$MACBOOK_FW_SCRIPT")" >/dev/null 2>&1 || true
@@ -251,6 +264,7 @@ sha256sum "$FIRMWARE_PATH" | awk '{print $1}' > "${FIRMWARE_PATH}.sha256"
 chmod 0600 "${FIRMWARE_PATH}.sha256"
 echo "Wi-Fi firmware staged: $(stat -c '%s' "$FIRMWARE_PATH") bytes"
 REMOTE
+  ssh "${MACBOOK_SSH[@]}" "$MACBOOK" 'rm -f "$HOME/Downloads/firmware.tar"' >/dev/null 2>&1 || true
 fi
 
 echo "==> Downloading and verifying PVE $PVE_ISO_VERSION ISO on Titan"
@@ -263,7 +277,9 @@ if [ -f "$iso" ] && echo "${SHA}  ${iso}" | sha256sum -c - >/dev/null 2>&1; then
   echo "ISO already present and verified: $iso"
 else
   echo "Downloading ${URL}"
-  install -m 0600 /dev/null "${iso}.part"
+  if [ -L "${iso}.part" ]; then rm -f "${iso}.part"; fi
+  [ -e "${iso}.part" ] || install -m 0600 /dev/null "${iso}.part"
+  chmod 0600 "${iso}.part"
   curl --proto '=https' --fail --location --retry 3 --continue-at - --output "${iso}.part" "$URL"
   if ! echo "${SHA}  ${iso}.part" | sha256sum -c -; then
     echo "error: ISO checksum mismatch; removing ${iso}.part" >&2
@@ -291,7 +307,9 @@ printf '%s\n%s\n' "$ROOT_HASH" "$SSH_PUBLIC_KEY" | python3 -c '
 import sys
 src, dst = sys.argv[1], sys.argv[2]
 root_hash = sys.stdin.readline().rstrip("\n")
-ssh_key = sys.stdin.readline().strip()
+ssh_key = sys.stdin.read().strip()
+if not ssh_key or "\n" in ssh_key or "\r" in ssh_key:
+    raise SystemExit("error: SSH public key must be a single non-empty line")
 text = open(src).read()
 text = text.replace("ROOT_PASSWORD_HASH_PLACEHOLDER", root_hash)
 text = text.replace("ANSIBLE_SSH_PUBLIC_KEY_PLACEHOLDER", ssh_key)
@@ -310,6 +328,7 @@ REMOTE_ANSWER="$WORK_DIR/answer.toml"
 ssh "${TITAN_SSH[@]}" "$TITAN" "sudo -n install -m 0600 /dev/null $(printf '%q' "$REMOTE_ANSWER")"
 ssh "${TITAN_SSH[@]}" "$TITAN" "sudo -n tee -- $(printf '%q' "$REMOTE_ANSWER") >/dev/null" < "$ANSWER_LOCAL"
 ssh "${TITAN_SSH[@]}" "$TITAN" "sudo -n install -m 0755 /dev/null $(printf '%q' "$WORK_DIR/europa-first-boot-hook.sh")"
+REMOTE_HOOK="$WORK_DIR/europa-first-boot-hook.sh"
 ssh "${TITAN_SSH[@]}" "$TITAN" "sudo -n tee -- $(printf '%q' "$WORK_DIR/europa-first-boot-hook.sh") >/dev/null" < "$ROOT_DIR/scripts/europa-first-boot-hook.sh"
 
 ssh "${TITAN_SSH[@]}" "$TITAN" \
@@ -327,6 +346,7 @@ test -s "$WORK_DIR/europa-prepared.iso"
 echo "Prepared ISO created: $(stat -c '%s' "$WORK_DIR/europa-prepared.iso") bytes"
 REMOTE
 REMOTE_ANSWER=""
+REMOTE_HOOK=""
 PREPARED_SHA="$(ssh "${TITAN_SSH[@]}" "$TITAN" "sudo -n sha256sum $(printf '%q' "$WORK_DIR/europa-prepared.iso")" | awk '{print $1}')"
 if [ -z "$PREPARED_SHA" ]; then
   echo "error: could not hash prepared ISO on Titan" >&2
@@ -350,7 +370,7 @@ if [ "$WRITE_USB" -eq 1 ]; then
   media_name="$(plutil -extract MediaName raw -o - - <<< "$DISK_INFO" 2>/dev/null || echo unknown)"
   if [ "$internal" != "false" ] || [ "$whole" != "true" ] || \
      { [ "$ejectable" != "true" ] && [ "$removable" != "true" ]; }; then
-    echo "error: /dev/$USB_DISK is not an external removable whole disk; refusing to write" >&2
+    echo "error: /dev/$USB_DISK is not an external removable whole disk (internal=$internal whole=$whole ejectable=$ejectable removable=$removable); refusing to write" >&2
     exit 1
   fi
   echo "Target USB disk: /dev/$USB_DISK ($media_name, $total_size bytes)"

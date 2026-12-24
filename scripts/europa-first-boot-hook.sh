@@ -179,27 +179,29 @@ ensure_file /etc/udev/rules.d/90-proxmox-usbc-net-retry.rules 0644 <<EOF
 ACTION=="add", SUBSYSTEM=="net", KERNEL=="${INTERFACE}", TAG+="systemd", ENV{SYSTEMD_WANTS}+="proxmox-usbc-net-retry.service"
 EOF
 
-ensure_file /etc/ssh/sshd_config.d/10-europa-hardening.conf 0644 <<'EOF'
+if [ -f /etc/ssh/sshd_config ] && \
+   grep -qE '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/\*\.conf' /etc/ssh/sshd_config; then
+  ensure_file /etc/ssh/sshd_config.d/10-europa-hardening.conf 0644 <<'EOF'
 # Managed by scripts/europa-first-boot-hook.sh.
-# Keep key-only SSH before the first common-role converge.
-PermitRootLogin prohibit-password
+# Keep key-only SSH before the first common-role converge. PermitRootLogin is
+# left to the common role so its per-host setting is not overridden here.
 PasswordAuthentication no
 KbdInteractiveAuthentication no
-ChallengeResponseAuthentication no
 PubkeyAuthentication yes
 EOF
+else
+  echo "europa-first-boot-hook: warning: sshd_config does not include sshd_config.d; leaving SSH hardening to the common role" >&2
+fi
 
 if [ "$CHANGED" -eq 1 ]; then
   systemctl daemon-reload || true
   if command -v udevadm >/dev/null 2>&1; then
     udevadm control --reload-rules || true
   fi
-  if systemctl is-active --quiet ssh.service 2>/dev/null; then
-    systemctl try-reload-or-restart ssh.service >/dev/null 2>&1 || true
-  fi
 fi
 if ! systemctl enable proxmox-usbc-net-retry.service >/dev/null 2>&1; then
-  echo "europa-first-boot-hook: warning: could not enable proxmox-usbc-net-retry.service" >&2
+  echo "europa-first-boot-hook: error: could not enable proxmox-usbc-net-retry.service" >&2
+  exit 1
 fi
 
 if [ "$CHANGED" -eq 1 ]; then
