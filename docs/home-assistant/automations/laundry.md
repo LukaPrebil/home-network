@@ -101,7 +101,7 @@ switch.switch_cabinet_light OFF → preset "Main light off"
 
 The script then stops before the 1 second wait and the notification loop, so the green notification segments stay off. The laundry state machine and phone push notifications keep working. `automation.counter_light_christmas_mode_sync` calls the script when the helper changes, so a future date automation only needs to toggle the helper.
 
-The "Christmas" preset is preset 5 on the device. It covers segment 0 (all 22 LEDs) with effect "Xmas Twinkle", palette "* Color 1" at warm white `255,170,80`, Glow on, brightness 128, and notification segments 1 and 2 off.
+The "Christmas" preset is preset 5 on the device. It covers segment 0 (all 22 LEDs) with effect "Xmas Twinkle", palette "* Color 1" at warm white `255,170,80`, Glow 31, brightness 128, and notification segments 1 and 2 off.
 
 ### Normal mode
 
