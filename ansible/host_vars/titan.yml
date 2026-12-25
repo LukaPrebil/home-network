@@ -4,6 +4,16 @@
 # Physical uplink the Proxmox bridge attaches to (roles/proxmox/tasks/network.yml).
 primary_interface: enp197s0
 
+# IPv4 address on vmbr0 (VLAN 30, switch port PVID 30 untagged).
+proxmox_vmbr0_address: 192.168.30.128/24
+
+# Primary AdGuard LXC .145 runs on Titan itself, so prefer the secondary .110
+# first and fall back to public resolvers.
+proxmox_resolv_nameservers:
+  - 192.168.30.110
+  - 1.1.1.1
+  - 1.0.0.1
+
 # Additional user for management
 admin_users:
   - name: luka

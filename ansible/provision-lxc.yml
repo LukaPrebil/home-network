@@ -13,7 +13,7 @@
 #   - Sets up nested containers (Docker support)
 
 - name: Download LXC templates if needed
-  hosts: proxmox_hosts
+  hosts: proxmox_hosts:!unprovisioned_hosts
   gather_facts: false
   become: true
   vars_files:
@@ -50,7 +50,7 @@
         or lxc_template_download.rc != 0
 
 - name: Check existing LXC containers and provision new ones
-  hosts: proxmox_hosts
+  hosts: proxmox_hosts:!unprovisioned_hosts
   gather_facts: true
   # pct/pvesm probes shell out as the non-root ansible_user, whose PATH
   # excludes /usr/sbin; without play-level become the read tasks hit
@@ -390,7 +390,7 @@
   #
   # Tagged `lxc-memory-reconcile` so it can be run in isolation when the
   # create-flow is not needed: ansible-playbook provision-lxc.yml --tags lxc-memory-reconcile
-  hosts: proxmox_hosts
+  hosts: proxmox_hosts:!unprovisioned_hosts
   gather_facts: false
   become: true
   tags:
@@ -438,7 +438,7 @@
   #
   # Tagged `lxc-startup-reconcile` so it can be run in isolation without
   # triggering the create-flow: ansible-playbook provision-lxc.yml --tags lxc-startup-reconcile
-  hosts: proxmox_hosts
+  hosts: proxmox_hosts:!unprovisioned_hosts
   gather_facts: false
   become: true
   tags:

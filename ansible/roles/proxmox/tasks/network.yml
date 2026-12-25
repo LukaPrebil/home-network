@@ -1,6 +1,18 @@
 ---
 # Proxmox network configuration tasks
 
+- name: Assert per-host network identity is configured
+  ansible.builtin.assert:
+    that:
+      - primary_interface | default('') | length > 0
+      - "'REPLACE' not in (primary_interface | default(''))"
+      - proxmox_vmbr0_address | default('') | length > 0
+      - proxmox_resolv_nameservers | default([]) | length > 0
+    fail_msg: >-
+      Set primary_interface (from `ip -br link`), proxmox_vmbr0_address and
+      proxmox_resolv_nameservers in host_vars/{{ inventory_hostname }}.yml
+      before converging the proxmox role.
+
 - name: Ensure /etc/network/interfaces.d directory exists
   ansible.builtin.file:
     path: /etc/network/interfaces.d
@@ -13,6 +25,25 @@
     dest: /etc/resolv.conf
     mode: '0644'
   notify: Test DNS resolution
+
+- name: Remove installer-written vmbr0 stanza with auto line
+  # The PVE installer writes an unmarked vmbr0 stanza; blockinfile would append
+  # a second one. Strip it before inserting the managed block. The negative
+  # lookbehind keeps the managed block (preceded by its BEGIN marker) intact.
+  ansible.builtin.replace:
+    path: /etc/network/interfaces
+    regexp: '(?<!# BEGIN ANSIBLE MANAGED - vmbr0\n)^auto[ \t]+vmbr0[ \t]*\niface[ \t]+vmbr0[ \t]+inet[ \t]+static[ \t]*\n(?:[ \t]+[^\n]*\n?)*'
+    replace: ''
+  notify: Restart networking
+
+- name: Remove installer-written vmbr0 stanza without auto line
+  # Fallback for an installer or manual file that omits the auto line. Exclude
+  # the managed block, whose iface line is preceded by 'auto vmbr0'.
+  ansible.builtin.replace:
+    path: /etc/network/interfaces
+    regexp: '(?<!# BEGIN ANSIBLE MANAGED - vmbr0\n)(?<!auto vmbr0\n)^iface[ \t]+vmbr0[ \t]+inet[ \t]+static[ \t]*\n(?:[ \t]+[^\n]*\n?)*'
+    replace: ''
+  notify: Restart networking
 
 - name: Configure main network bridge (vmbr0) with VLAN awareness
   ansible.builtin.blockinfile:
@@ -31,6 +62,25 @@
               # {{ proxmox_bridges[0].comment }}
     create: false
   notify: Restart networking
+
+- name: Deploy Europa USB-C network setup hook
+  ansible.builtin.copy:
+    src: "{{ role_path }}/../../../scripts/europa-first-boot-hook.sh"
+    dest: /usr/local/sbin/europa-first-boot-hook.sh
+    owner: root
+    group: root
+    mode: '0755'
+  when: proxmox_usbc_netwait | default(false) | bool
+
+- name: Configure USB-C uplink wait and retry service
+  ansible.builtin.command:
+    argv:
+      - /usr/local/sbin/europa-first-boot-hook.sh
+      - --interface
+      - "{{ primary_interface }}"
+  register: proxmox_usbc_netwait_run
+  changed_when: "'updated' in proxmox_usbc_netwait_run.stdout"
+  when: proxmox_usbc_netwait | default(false) | bool
 
 - name: Display network reconfiguration notice
   ansible.builtin.debug:

@@ -1,5 +1,5 @@
 ---
-# Bind-mount lxcfs's per-cgroup loadavg over /proc/loadavg in each LXC on n5p.
+# Bind-mount lxcfs's per-cgroup loadavg over /proc/loadavg in each LXC on the node.
 # Without this, /proc/loadavg in an unprivileged LXC returns the host's loadavg
 # (kernel global, not namespaced) - which causes node_exporter to report host
 # load as container load and trips the "High System Load" alert whenever the
@@ -9,9 +9,15 @@
 #   proxmox_lxc_loadavg_targets  list of {name, vmid, node} - defaults to lxc_containers
 #   proxmox_lxc_loadavg_remove   bool - if true, remove the entry instead of adding (rollback)
 
-- name: Default lxc_loadavg target list to all configured LXCs
+- name: Default lxc_loadavg target list to LXCs assigned to this node
   ansible.builtin.set_fact:
-    proxmox_lxc_loadavg_targets_declared: "{{ proxmox_lxc_loadavg_targets | default(lxc_containers) }}"
+    proxmox_lxc_loadavg_targets_declared: >-
+      {{ ((proxmox_lxc_loadavg_targets | default(lxc_containers))
+          | rejectattr('node', 'defined') | list)
+         + ((proxmox_lxc_loadavg_targets | default(lxc_containers))
+          | selectattr('node', 'defined')
+          | selectattr('node', 'equalto', inventory_hostname)
+          | list) }}
 
 - name: Find LXC configs present on this node
   ansible.builtin.find:
@@ -23,6 +29,8 @@
 # provision-lxc.yml was run, e.g. hermes) must not fail this play; the
 # downstream stop/start cascade also iterates these targets when lxcfs
 # restarts, so the list itself is filtered rather than per-task whens.
+# A node with no LXCs (europa) filters to an empty list and the lxcfs tasks
+# below are skipped rather than restarting lxcfs for nothing.
 # provision-lxc.yml writes the bind entry itself at creation time.
 - name: Limit loadavg targets to LXCs that exist on this node
   ansible.builtin.set_fact:
@@ -46,6 +54,7 @@
   ansible.builtin.stat:
     path: /var/lib/lxcfs/proc/loadavg
   register: proxmox_lxcfs_loadavg_source
+  when: proxmox_lxc_loadavg_targets | length > 0
 
 - name: Fail if lxcfs is not built with --enable-loadavg
   ansible.builtin.fail:
@@ -53,14 +62,18 @@
       /var/lib/lxcfs/proc/loadavg is missing on {{ inventory_hostname }}.
       Proxmox's lxcfs build appears to lack loadavg support.
       Remediation: rebuild lxcfs with --enable-loadavg, or upgrade pve-manager.
-  when: not proxmox_lxcfs_loadavg_source.stat.exists
+  when:
+    - proxmox_lxc_loadavg_targets | length > 0
+    - not proxmox_lxcfs_loadavg_source.stat.exists
 
 - name: Ensure lxcfs systemd drop-in directory exists
   ansible.builtin.file:
     path: /etc/systemd/system/lxcfs.service.d
     state: directory
     mode: '0755'
-  when: not (proxmox_lxc_loadavg_remove | default(false))
+  when:
+    - proxmox_lxc_loadavg_targets | length > 0
+    - not (proxmox_lxc_loadavg_remove | default(false))
 
 - name: Ensure lxcfs runs with --enable-loadavg (per-cgroup loadavg virtualization)
   ansible.builtin.copy:
@@ -76,7 +89,9 @@
     owner: root
     group: root
   register: proxmox_lxcfs_dropin
-  when: not (proxmox_lxc_loadavg_remove | default(false))
+  when:
+    - proxmox_lxc_loadavg_targets | length > 0
+    - not (proxmox_lxc_loadavg_remove | default(false))
 
 - name: Remove lxcfs drop-in (rollback)
   ansible.builtin.file:
@@ -101,7 +116,7 @@
     (proxmox_lxcfs_dropin.changed | default(false))
     or (proxmox_lxcfs_dropin_removed.changed | default(false))
 
-- name: Pre-flight - confirm AdGuard secondary on rpi4 is answering DNS
+- name: Pre-flight - confirm AdGuard secondary on phobos is answering DNS
   ansible.builtin.command:
     argv:
       - dig

@@ -36,7 +36,7 @@
     - common
 
 - name: Configure Proxmox hosts
-  hosts: proxmox_hosts
+  hosts: proxmox_hosts:!unprovisioned_hosts
   become: true
   tags:
     - proxmox

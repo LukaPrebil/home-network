@@ -35,6 +35,7 @@
   tags:
     - snapshot-cron
     - proxmox
+  when: proxmox_snapshot_cron_enabled | bool
 
 - name: Include Wake-on-LAN arming tasks
   ansible.builtin.include_tasks:
@@ -46,6 +47,7 @@
   tags:
     - wol
     - proxmox
+  when: proxmox_wol_enabled | bool
 
 - name: Include guest autostart reconciler tasks
   ansible.builtin.include_tasks:

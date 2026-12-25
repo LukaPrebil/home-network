@@ -46,10 +46,11 @@ vlan_config:
     subnet: 192.168.99.0/24
     gateway: 192.168.99.1
 
-# Network bridges to create
+# Network bridges to create. The per-host IPv4 address lives in
+# host_vars/<host>.yml as proxmox_vmbr0_address (titan .128, europa .151).
 proxmox_bridges:
   - name: vmbr0
-    address: 192.168.30.128/24  # VLAN 30 (Servers) - n5p switch port PVID 30 untagged
+    address: "{{ proxmox_vmbr0_address }}"  # VLAN 30 (Servers) - untagged PVID 30 port
     gateway: 192.168.30.1
     comment: "Main bridge - VLAN-aware; host address rides untagged PVID 30"
     vlan_aware: true
