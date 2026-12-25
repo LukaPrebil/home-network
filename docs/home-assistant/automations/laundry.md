@@ -18,6 +18,8 @@ Six automations and a WLED notification script that track washing machine and dr
 | `automation.helper_set_dryer_status_to_off` | Automation | Mark dryer emptied |
 | `script.wled_refresh_all_notifications` | Script | Update WLED strip with active notifications |
 | `automation.kitchen_counter_full_light_switch_2` | Automation | Refresh WLED when kitchen switch toggles |
+| `input_boolean.counter_light_christmas_mode` | Helper | Switch the strip between normal display and Christmas effect |
+| `automation.counter_light_christmas_mode_sync` | Automation | Refresh WLED when Christmas mode toggles |
 
 ## Notification Tags
 
@@ -86,7 +88,24 @@ The dryer `sensor.tumble_dryer_program` returns English enum values (e.g., `cott
 
 ## WLED Notification Display
 
-The kitchen counter has a WLED strip that serves as a visual notification display. The `script.wled_refresh_all_notifications` script manages it:
+The kitchen counter has a WLED strip (WLED 16.1.0, 22 LEDs) that is a visual notification display. The `script.wled_refresh_all_notifications` script manages it.
+
+### Christmas mode
+
+`input_boolean.counter_light_christmas_mode` switches the strip into a holiday display. While the helper is on, the script follows the kitchen switch only:
+
+```
+switch.switch_cabinet_light ON  → preset "Christmas"
+switch.switch_cabinet_light OFF → preset "Main light off"
+```
+
+The script then stops before the 1 second wait and the notification loop, so the green notification segments stay off. The laundry state machine and phone push notifications keep working. `automation.counter_light_christmas_mode_sync` calls the script when the helper changes, so a future date automation only needs to toggle the helper.
+
+The "Christmas" preset is preset 5 on the device. It covers segment 0 (all 22 LEDs) with effect "Xmas Twinkle", palette "* Color 1" at warm white `255,170,80`, Glow on, brightness 128, and notification segments 1 and 2 off.
+
+### Normal mode
+
+While the helper is off, the script runs the standard sequence:
 
 ```
 1. Set base state based on kitchen switch:
@@ -98,12 +117,12 @@ The kitchen counter has a WLED strip that serves as a visual notification displa
    → Apply preset "{DeviceName} notification on"
 ```
 
-The `automation.kitchen_counter_full_light_switch_2` triggers `wled_refresh_all_notifications` whenever `switch.switch_cabinet_light` changes, so the WLED base state stays in sync with the kitchen light. (The `_2` suffix exists because a stale entity-registry entry held the original slug when the automation was recreated on 2026-04-17; the stale entry can be purged from the HA UI → Settings → Devices & Services → Entities, after which the automation can be renamed back.)
+The `automation.kitchen_counter_full_light_switch_2` triggers `wled_refresh_all_notifications` whenever `switch.switch_cabinet_light` changes, so the WLED base state stays in sync with the kitchen light in both modes. (The `_2` suffix exists because a stale entity-registry entry held the original slug when the automation was recreated on 2026-04-17; the stale entry can be purged from the HA UI → Settings → Devices & Services → Entities, after which the automation can be renamed back.)
 
 ## Notes
 
-- The dryer has richer integration via Miele (`sensor.tumble_dryer`) in addition to power monitoring — provides program name, elapsed time, remaining time, and energy data
-- The dryer door sensor provides automatic "emptied" detection — no button press needed if you just open the door
+- The dryer has richer integration via Miele (`sensor.tumble_dryer`) in addition to power monitoring - provides program name, elapsed time, remaining time, and energy data
+- The dryer door sensor provides automatic "emptied" detection - no button press needed if you just open the door
 - All 6 automations have label `push_notification`, are assigned to area `utility`, and hidden from auto-generated dashboards
 - Notifications use channel `Laundry` (blue `#03A9F4`), group `laundry`, with `mdi:washing-machine` / `mdi:tumble-dryer` status bar icons
 - All laundry notifications deep-link to `/home/areas-utility` (Utility area view) when tapped
